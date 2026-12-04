@@ -46,7 +46,7 @@
                         <DockPanel Margin="8">
                             <Button x:Name="WatchButton" DockPanel.Dock="Right" Content="检测 30 秒" Click="OnWatch" Style="{StaticResource TintedButton}"
                                     VerticalAlignment="Center" Margin="10,0,0,0"/>
-                            <Border Style="{StaticResource IconTile}" Background="#FF5E5CE6" VerticalAlignment="Top">
+                            <Border Style="{StaticResource IconTile}" Background="#FF6C606B" VerticalAlignment="Top">
                                 <Path Data="{StaticResource IconBluetooth}" Style="{StaticResource TileGlyph}" Width="12" Height="14"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">

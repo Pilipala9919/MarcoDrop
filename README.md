@@ -1,5 +1,7 @@
 # MarcoDrop 1.0.1
 
+![MarcoDrop · CROSSCURRENT 品牌横幅](docs/brand/github-banner.svg)
+
 MarcoDrop 让 Windows 电脑通过 iPhone 自带的隔空投送收发文件。这个版本将新的 Windows 托盘界面与已经通过双向实机传输验证的 AX101 收发代码整合到一起。
 
 ## 开始使用
@@ -28,6 +30,8 @@ MarcoDrop 让 Windows 电脑通过 iPhone 自带的隔空投送收发文件。�
 ## 界面和兼容性
 
 主面板提供收发入口和最近文件，设置里可以查看无线接口和当前版本。界面随 Windows 切换深浅色。完整离线包自带 .NET 8 桌面运行时，沿用已验证的 AX101 UMDF `0.1.0.67` 和 Wintun `0.14.1`。需要六位隔空投送代码的接收设备仍待支持。
+
+[品牌视觉与透明矢量素材](docs/brand/README.md)。上方 1.0.1 发行文件保持原样；新图标和配色从当前源码构建时生效。
 
 ## 验证和构建
 

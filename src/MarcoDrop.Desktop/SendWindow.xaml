@@ -22,14 +22,14 @@
                     <Ellipse>
                         <Ellipse.Fill>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="#FF4CAEFF" Offset="0"/>
-                                <GradientStop Color="#FF0A6CFF" Offset="1"/>
+                                <GradientStop Color="#FFAD6D57" Offset="0"/>
+                                <GradientStop Color="#FF873F30" Offset="1"/>
                             </LinearGradientBrush>
                         </Ellipse.Fill>
                     </Ellipse>
                     <Viewbox Width="15" Height="15">
                         <Canvas Width="24" Height="24">
-                            <Path Data="{StaticResource IconAirDrop}" Stroke="White" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            <Path Data="{x:Static local:Brand.Mark}" Fill="White"/>
                         </Canvas>
                     </Viewbox>
                 </Grid>
@@ -128,11 +128,11 @@
                                             <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Remove" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/></Storyboard></BeginStoryboard>
                                         </MultiTrigger.ExitActions>
                                     </MultiTrigger>
-                                    <DataTrigger Binding="{Binding Kind}" Value="image"><Setter TargetName="Tile" Property="Background" Value="#FF0A84FF"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Kind}" Value="image"><Setter TargetName="Tile" Property="Background" Value="#FF934F3D"/></DataTrigger>
                                     <DataTrigger Binding="{Binding Kind}" Value="video"><Setter TargetName="Tile" Property="Background" Value="#FFBF5AF2"/></DataTrigger>
                                     <DataTrigger Binding="{Binding Kind}" Value="audio"><Setter TargetName="Tile" Property="Background" Value="#FFFF375F"/></DataTrigger>
                                     <DataTrigger Binding="{Binding Kind}" Value="doc"><Setter TargetName="Tile" Property="Background" Value="#FFFF9F0A"/></DataTrigger>
-                                    <DataTrigger Binding="{Binding Kind}" Value="archive"><Setter TargetName="Tile" Property="Background" Value="#FF64D2FF"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Kind}" Value="archive"><Setter TargetName="Tile" Property="Background" Value="#FF786256"/></DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

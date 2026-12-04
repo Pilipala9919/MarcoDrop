@@ -11,7 +11,7 @@ internal enum TrayState { Off, Waiting, Live }
 
 /// <summary>
 /// Notification-area entry point. Uses Shell_NotifyIcon directly (no
-/// WinForms dependency) and draws a monochrome AirDrop glyph that follows
+/// WinForms dependency) and draws the monochrome Crosscurrent glyph that follows
 /// the taskbar's light/dark setting, with a coloured status dot.
 /// </summary>
 internal sealed class TrayIcon : IDisposable
@@ -167,17 +167,14 @@ internal sealed class TrayIcon : IDisposable
         using (var dc = visual.RenderOpen())
         {
             dc.PushTransform(new ScaleTransform(s, s));
-            var pen = new Pen(new SolidColorBrush(Color.FromArgb(state == TrayState.Off ? (byte)150 : (byte)255, ink.R, ink.G, ink.B)), 2.1)
-            { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-            var glyph = Geometry.Parse("M6.5,22.5 A11,11 0 1 1 17.5,22.5 M8.5,19.06 A7,7 0 1 1 15.5,19.06 M10.5,15.6 A3,3 0 1 1 13.5,15.6").Clone();
-            glyph.Transform = new ScaleTransform(0.92, 0.92, 12, 12);
-            dc.PushTransform(new TranslateTransform(-0.5, -0.8));
-            dc.DrawGeometry(null, pen, glyph);
-            dc.Pop();
+            byte opacity = state == TrayState.Off ? (byte)150 : (byte)255;
+            dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(opacity, ink.R, ink.G, ink.B)), null, Brand.Mark);
             if (state != TrayState.Off)
             {
-                var dot = state == TrayState.Live ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0xFF, 0x9F, 0x0A);
-                dc.DrawEllipse(new SolidColorBrush(dot), null, new Point(19.5, 19.5), 4, 4);
+                var dot = state == TrayState.Live
+                    ? (darkTaskbar ? Color.FromRgb(0xF0, 0xBD, 0xA8) : Color.FromRgb(0x87, 0x3F, 0x30))
+                    : (darkTaskbar ? Color.FromRgb(0xF1, 0xBC, 0x69) : Color.FromRgb(0xA9, 0x68, 0x17));
+                dc.DrawEllipse(new SolidColorBrush(dot), null, new Point(20.4, 20.4), 2.45, 2.45);
             }
             dc.Pop();
         }

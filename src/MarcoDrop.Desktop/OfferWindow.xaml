@@ -1,6 +1,7 @@
 <Window x:Class="MarcoDrop.Desktop.OfferWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:MarcoDrop.Desktop"
         Title="MarcoDrop · 接收请求" Icon="MarcoDrop.ico" Style="{StaticResource MaterialWindow}"
         Width="372" SizeToContent="Height" MaxHeight="620" ResizeMode="CanResize" MinWidth="372" MaxWidth="372"
         WindowStartupLocation="Manual" ShowInTaskbar="False" Topmost="True" Language="zh-CN">
@@ -18,14 +19,14 @@
                 <Ellipse>
                     <Ellipse.Fill>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#FF4CAEFF" Offset="0"/>
-                            <GradientStop Color="#FF0A6CFF" Offset="1"/>
+                            <GradientStop Color="#FFAD6D57" Offset="0"/>
+                            <GradientStop Color="#FF873F30" Offset="1"/>
                         </LinearGradientBrush>
                     </Ellipse.Fill>
                 </Ellipse>
                 <Viewbox Width="11" Height="11">
                     <Canvas Width="24" Height="24">
-                        <Path Data="{StaticResource IconAirDrop}" Stroke="White" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        <Path Data="{x:Static local:Brand.Mark}" Fill="White"/>
                     </Canvas>
                 </Viewbox>
             </Grid>

@@ -238,11 +238,11 @@
                                                     </BeginStoryboard>
                                                 </Trigger.ExitActions>
                                             </Trigger>
-                                            <DataTrigger Binding="{Binding Kind}" Value="image"><Setter TargetName="Tile" Property="Background" Value="#FF0A84FF"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="image"><Setter TargetName="Tile" Property="Background" Value="#FF934F3D"/></DataTrigger>
                                             <DataTrigger Binding="{Binding Kind}" Value="video"><Setter TargetName="Tile" Property="Background" Value="#FFBF5AF2"/></DataTrigger>
                                             <DataTrigger Binding="{Binding Kind}" Value="audio"><Setter TargetName="Tile" Property="Background" Value="#FFFF375F"/></DataTrigger>
                                             <DataTrigger Binding="{Binding Kind}" Value="doc"><Setter TargetName="Tile" Property="Background" Value="#FFFF9F0A"/></DataTrigger>
-                                            <DataTrigger Binding="{Binding Kind}" Value="archive"><Setter TargetName="Tile" Property="Background" Value="#FF64D2FF"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="archive"><Setter TargetName="Tile" Property="Background" Value="#FF786256"/></DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -268,7 +268,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource IconTile}" Background="#FF0A84FF">
+                                    <Border Style="{StaticResource IconTile}" Background="#FF934F3D">
                                         <Path Data="{StaticResource IconFolder}" Style="{StaticResource TileGlyph}"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -321,7 +321,7 @@
                                     <DockPanel>
                                         <Path DockPanel.Dock="Right" Data="{StaticResource IconChevronRight}" Style="{StaticResource Icon}" Width="9" Height="9"
                                               Stroke="{DynamicResource Tertiary}" StrokeThickness="2"/>
-                                        <Border Style="{StaticResource IconTile}" Background="#FF5E5CE6">
+                                        <Border Style="{StaticResource IconTile}" Background="#FF6C606B">
                                             <Path Data="{StaticResource IconBluetooth}" Style="{StaticResource TileGlyph}" Width="12" Height="14"/>
                                         </Border>
                                         <TextBlock Text="无线连接诊断" Style="{StaticResource Body}" VerticalAlignment="Center"/>
@@ -373,10 +373,10 @@
                                 <Border Style="{StaticResource RowSeparator}"/>
                                 <DockPanel Margin="8">
                                     <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Style="{StaticResource Subhead}" VerticalAlignment="Center"/>
-                                    <Border Style="{StaticResource IconTile}" Background="#FF0A84FF">
+                                    <Border Style="{StaticResource IconTile}" Background="#FF934F3D">
                                         <Viewbox Width="15" Height="15">
                                             <Canvas Width="24" Height="24">
-                                                <Path Data="{StaticResource IconAirDrop}" Stroke="White" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                                <Path Data="{x:Static local:Brand.Mark}" Fill="White"/>
                                             </Canvas>
                                         </Viewbox>
                                     </Border>

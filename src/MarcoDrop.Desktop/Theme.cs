@@ -72,28 +72,28 @@ internal static class Theme
             brush.Freeze();
             r[key] = brush;
         }
-        Brush("WindowBackground", Acrylic ? 0x00000000 : 0xFF1C1C1E, Acrylic ? 0x00000000 : 0xFFF2F2F7);
-        Brush("MaterialTint", Acrylic ? 0x8C1C1C1E : 0x00000000, Acrylic ? 0x99F4F4F6 : 0x00000000);
-        Brush("CardFill", Acrylic ? 0x14FFFFFF : 0xFF2C2C2E, Acrylic ? 0xB8FFFFFF : 0xFFFFFFFF);
+        Brush("WindowBackground", Acrylic ? 0x00000000 : 0xFF292523, Acrylic ? 0x00000000 : 0xFFFAF6EF);
+        Brush("MaterialTint", Acrylic ? 0x8C292523 : 0x00000000, Acrylic ? 0x99FAF6EF : 0x00000000);
+        Brush("CardFill", Acrylic ? 0x14FFFFFF : 0xFF38312E, Acrylic ? 0xB8FFFFFF : 0xFFFFFFFF);
         Brush("CardStroke", 0x14FFFFFF, 0x0F000000);
-        Brush("Label", 0xFFF5F5F7, 0xFF1D1D1F);
-        Brush("Secondary", 0xFFA1A1A6, 0xFF6E6E73);
-        Brush("Tertiary", 0xFF6E6E73, 0xFFA1A1A6);
+        Brush("Label", 0xFFF8F2EC, 0xFF242220);
+        Brush("Secondary", 0xFFADA19B, 0xFF736963);
+        Brush("Tertiary", 0xFF736963, 0xFFADA19B);
         Brush("Separator", 0x1CFFFFFF, 0x17000000);
         Brush("Fill", 0x1AFFFFFF, 0x0F000000);
         Brush("FillStrong", 0x29FFFFFF, 0x1A000000);
         Brush("HoverOverlay", 0x12FFFFFF, 0x0B000000);
-        Brush("Accent", 0xFF0A84FF, 0xFF007AFF);
-        Brush("AccentSoft", 0x2E0A84FF, 0x1A007AFF);
-        Brush("AccentText", 0xFF4EA4FF, 0xFF0068DA);
+        Brush("Accent", 0xFFA2604A, 0xFF934F3D);
+        Brush("AccentSoft", 0x2EE3A38C, 0x1A934F3D);
+        Brush("AccentText", 0xFFF0BDA8, 0xFF873F30);
         Brush("Green", 0xFF30D158, 0xFF34C759);
         Brush("Orange", 0xFFFF9F0A, 0xFFFF9500);
         Brush("Red", 0xFFFF453A, 0xFFFF3B30);
         Brush("SwitchOff", 0xFF48484C, 0xFFE3E3E6);
-        Brush("Menu", 0xFF2C2C2E, 0xFFFAFAFA);
+        Brush("Menu", 0xFF38312E, 0xFFFAFAFA);
         Brush("MenuStroke", 0x29FFFFFF, 0x1F000000);
         Brush("Thumb", 0x47FFFFFF, 0x47000000);
-        Brush("DropFill", 0x1F0A84FF, 0x14007AFF);
+        Brush("DropFill", 0x1FE3A38C, 0x14934F3D);
         Brush("SuccessBack", 0x2430D158, 0x1A34C759);
         Brush("SuccessText", 0xFF5EE07E, 0xFF1F8A3A);
         Brush("WarningBack", 0x24FF9F0A, 0x1FFF9500);
@@ -140,7 +140,7 @@ internal static class Backdrop
             int dark = Theme.IsDark ? 1 : 0;
             DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
             var target = HwndSource.FromHwnd(hwnd)?.CompositionTarget;
-            var solidBackground = Theme.Argb(Theme.IsDark ? 0xFF1C1C1E : 0xFFF2F2F7);
+            var solidBackground = Theme.Argb(Theme.IsDark ? 0xFF292523 : 0xFFFAF6EF);
             if (Theme.Acrylic)
             {
                 var margins = new Margins { L = -1, R = -1, T = -1, B = -1 };
