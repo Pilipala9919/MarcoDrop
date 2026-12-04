@@ -2,6 +2,7 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Net;
+using System.Runtime.InteropServices;
 using MarcoDrop.Awdl;
 using MarcoDrop.Discovery;
 
@@ -81,8 +82,13 @@ internal static class Ax101IpPortChecks
     {
         internal readonly ConcurrentQueue<byte[]> FromWindows = [], ToWindows = [];
         internal int Busy, Closed, Tries;
-        public byte[]? ReadFromWindows() => FromWindows.TryDequeue(out var p) ? p : null;
-        public bool WriteToWindows(ReadOnlySpan<byte> packet)
+        public int ReadFromWindows(byte[] storage, int offset)
+        {
+            if (!FromWindows.TryDequeue(out var p)) return 0;
+            p.CopyTo(storage, offset);
+            return p.Length;
+        }
+        public bool WriteToWindows(ReadOnlyMemory<byte> packet)
         {
             Interlocked.Increment(ref Tries);
             if (Volatile.Read(ref Busy) != 0) return false;
@@ -94,6 +100,7 @@ internal static class Ax101IpPortChecks
 
     internal static async Task Run()
     {
+        CheckWintunBufferReuse();
         await CheckAdapterRetries();
         await CheckInboundDiscoverCandidates();
         var first = new Ax101Binding(0xffedcba987654321UL, Local, Peer);
@@ -246,6 +253,67 @@ internal static class Ax101IpPortChecks
         Check(published == 0, "stale adapter never starts listener");
         waiting.SetRequested(false); await waiting.Shutdown.WaitAsync(TimeSpan.FromSeconds(3));
         Console.WriteLine("AX101 typed IPv6 port: ABI, lease, peer rollover, two-way 1500-byte bursts, filtering, backpressure and cancellation passed (model I/O).");
+    }
+
+    private static void CheckWintunBufferReuse()
+    {
+        const int header = Ax101IpDevice.TokenHeaderBytes, maximum = 1450, iterations = 8192;
+        var source = new byte[maximum];
+        for (int i = 0; i < source.Length; ++i) source[i] = (byte)(i * 17);
+        var storage = new byte[header + maximum + 1];
+        Array.Fill(storage, (byte)0xcc);
+        var ring = Marshal.AllocHGlobal(maximum);
+        try
+        {
+            Marshal.Copy(source, 0, ring, maximum);
+            bool expectShared = true, busy = true;
+            int packetLength = maximum;
+            var device = new Ax101IpDevice((uint code, byte[]? input, int bytes, byte[]? output, int capacity, out int returned) =>
+            {
+                returned = 0;
+                if (code != Ax101IpDevice.EnqueueIpv6 || input == null || bytes != header + packetLength ||
+                    (expectShared && !ReferenceEquals(input, storage)) || BinaryPrimitives.ReadUInt32LittleEndian(input) != 1 ||
+                    BinaryPrimitives.ReadUInt64LittleEndian(input.AsSpan(4)) != 42 ||
+                    !source.AsSpan(0,packetLength).SequenceEqual(input.AsSpan(header,packetLength)))
+                    throw new InvalidDataException("Buffered IOCTL changed the packet, range, identity or lease.");
+                return busy ? 170 : 0;
+            });
+            int length = WintunHostPort.CopyRingPacket(ring, maximum, storage, header);
+            Check(length == maximum && storage[header-1] == 0xcc && storage[^1] == 0xcc, "ring copy respects reserved header and tail");
+            Check(!device.WriteBufferedPacket(42, storage, length), "busy does not consume staged packet");
+            busy = false;
+            Check(device.WriteBufferedPacket(42, storage, length), "busy retry uses original payload and storage");
+            Check(WintunHostPort.CopyRingPacket(ring, maximum, storage, header + 2) == 0 &&
+                  WintunHostPort.CopyRingPacket(ring, 39, storage, header) == 0, "short/oversized copy rejected before reading");
+
+            long Measure(bool reuse, int count)
+            {
+                expectShared = reuse;
+                long start = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < count; ++i)
+                {
+                    packetLength = (i & 1) == 0 ? maximum : 64;
+                    if (reuse)
+                    {
+                        int size = WintunHostPort.CopyRingPacket(ring, (uint)packetLength, storage, header);
+                        device.WriteBufferedPacket(42, storage, size);
+                    }
+                    else
+                    {
+                        var oldPacket = new byte[packetLength];
+                        Marshal.Copy(ring, oldPacket, 0, packetLength);
+                        device.WritePacket(42, oldPacket);
+                    }
+                }
+                return GC.GetAllocatedBytesForCurrentThread() - start;
+            }
+            Measure(false, 16);
+            Measure(true, 16);
+            long original = Measure(false, iterations), reused = Measure(true, iterations);
+            Check(original >= (long)(iterations / 2) * (64 + maximum) && reused == 0, "no per-packet arrays in the Wintun-to-IOCTL path");
+            Console.WriteLine($"Wintun buffer check: {iterations} alternating {maximum}/64-byte packets, managed allocations {original} -> {reused} bytes.");
+        }
+        finally { Marshal.FreeHGlobal(ring); }
     }
 
     private static async Task CheckInboundDiscoverCandidates()

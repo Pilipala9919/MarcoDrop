@@ -1,10 +1,12 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace MarcoDrop.Protocol;
 
 internal enum ArchiveEncoding { Gzip, DvZip }
+internal sealed record SavedFile(string FullPath, long Bytes, string? Sha256);
 
 internal static class ArchiveReceiver
 {
@@ -12,15 +14,15 @@ internal static class ArchiveReceiver
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly uint[] CrcTable = MakeTable();
 
-    internal static async Task<IReadOnlyList<string>> SaveAsync(Stream body, ArchiveEncoding encoding, IncomingOffer offer,
-        string root, long limit, CancellationToken token)
+    internal static async Task<IReadOnlyList<SavedFile>> SaveAsync(Stream body, ArchiveEncoding encoding, IncomingOffer offer,
+        string root, long limit, bool hashFiles, CancellationToken token)
     {
         root = Path.GetFullPath(root);
         Directory.CreateDirectory(root);
         CheckDirectory(root);
         var stage = Path.Combine(root, ".marcodrop-" + Guid.NewGuid().ToString("N") + ".partial");
         Directory.CreateDirectory(stage);
-        var staged = new List<(string Part, string Name)>();
+        var staged = new List<(string Part, string Name, long Bytes, string? Sha256)>();
         try
         {
             var offered = offer.Files.ToDictionary(f => f.ArchivePath, StringComparer.Ordinal);
@@ -94,12 +96,13 @@ internal static class ArchiveReceiver
                 if (!offer.ConvertMediaFormats && item.Size.HasValue && item.Size.Value != size)
                     throw new WireFault(400, "Size differs from the approved offer");
                 var part = Path.Combine(stage, Guid.NewGuid().ToString("N") + ".part");
+                using var digest = hashFiles ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256) : null;
                 await using (var output = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                     65536, FileOptions.Asynchronous | FileOptions.SequentialScan))
                 {
-                    await CopyMemberAsync(decoded, output, size, newc, scratch, token);
+                    await CopyMemberAsync(decoded, output, size, newc, scratch, token, digest);
                 }
-                staged.Add((part, item.Name));
+                staged.Add((part, item.Name, size, digest is null ? null : Convert.ToHexString(digest.GetHashAndReset())));
                 written += size;
             }
             // Historical CPIO writers pad the last block with zeros, while UP-11 permits
@@ -162,7 +165,7 @@ internal static class ArchiveReceiver
             CheckDirectory(root);
             if (staged.Count == 1)
             {
-                var (part, name) = staged[0];
+                var (part, name, bytes, sha256) = staged[0];
                 var final = Path.Combine(root, name);
                 try { File.Move(part, final, false); }
                 catch (IOException) when (File.Exists(final) || Directory.Exists(final))
@@ -171,12 +174,12 @@ internal static class ArchiveReceiver
                     final = Path.Combine(root, $"{Path.GetFileNameWithoutExtension(name)}-{Guid.NewGuid():N}{ext}");
                     File.Move(part, final, false);
                 }
-                return new[] { final };
+                return [new SavedFile(final, bytes, sha256)];
             }
             foreach (var item in staged) File.Move(item.Part, Path.Combine(stage, item.Name), false);
             var batch = Path.Combine(root, $"MarcoDrop-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
             Directory.Move(stage, batch);
-            return staged.Select(f => Path.Combine(batch, f.Name)).ToArray();
+            return staged.Select(f => new SavedFile(Path.Combine(batch, f.Name), f.Bytes, f.Sha256)).ToArray();
         }
         finally
         {
@@ -192,13 +195,14 @@ internal static class ArchiveReceiver
     }
 
     private static async Task CopyMemberAsync(Stream input, Stream output, long size, bool newc, byte[] scratch,
-        CancellationToken token)
+        CancellationToken token, IncrementalHash? digest = null)
     {
         for (long left = size; left > 0;)
         {
             var chunk = scratch.AsMemory(0, (int)Math.Min(scratch.Length, left));
             await input.ReadExactlyAsync(chunk, token);
             await output.WriteAsync(chunk, token);
+            digest?.AppendData(chunk.Span);
             left -= chunk.Length;
         }
         if (newc) await PadAsync(input, scratch, size, token);

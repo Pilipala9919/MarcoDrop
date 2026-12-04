@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $version = ([xml](Get-Content -Raw -LiteralPath (Join-Path $root 'Directory.Build.props'))).Project.PropertyGroup.Version
-if ($version -cne '1.0.1') { throw "Expected 1.0.1 release sources, found $version" }
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Expected a three-part desktop release version, found $version" }
 $baseline = (Get-Item -LiteralPath $Preview78Bundle).FullName
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 if (Test-Path -LiteralPath $destination) { throw "Choose a new output directory: $destination" }
@@ -35,7 +35,7 @@ try {
     }
     $template = [IO.File]::ReadAllText((Join-Path $radioTools 'Run-Preview78-LiveAirDrop.ps1'))
     # The source snapshot contains the template. Pin the finished ZIPs in the external launcher.
-    $launcher = $template.Replace('0.1.0-preview.78', $version).Replace('-preview78.json', '-1.0.1.json').Replace('__DISTRIBUTION_EDITION__',$Edition)
+    $launcher = $template.Replace('0.1.0-preview.78', $version).Replace('-preview78.json', "-$version.json").Replace('__DISTRIBUTION_EDITION__',$Edition)
     foreach ($package in @(
         @{ Type = 'source'; OldSha = '6C733F87D941A489A0B3C83066FA2A4112C2B69DCDCECE48A341518142BFA3CB' }
         @{ Type = $desktopType; OldSha = 'FE10E44ADBFC6A86E591DC2A004FDF07F50AE8FD35B41C50B686E0294D973F8D' }

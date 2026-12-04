@@ -231,7 +231,7 @@ if ($VerifyBundleOnly) {
             }
         } finally { $zip.Dispose() }
     }
-    [pscustomobject]@{ BundleDirectory = $frozenCandRoot; VerifiedInputs = $digestAudit.Count; ArchiveDependenciesPresent = $true; Edition=$edition }
+    [pscustomobject]@{ BundleDirectory = $frozenCandRoot; VerifiedInputs = $digestAudit.Count; ArchiveDependenciesPresent = $true; Edition=$edition; Release=$releaseVersion }
     return
 }
 

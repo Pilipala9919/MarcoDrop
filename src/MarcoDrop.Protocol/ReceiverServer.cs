@@ -358,27 +358,21 @@ public sealed class ReceiverServer : IAsyncDisposable
                         ttl.CancelAfter(options.UploadIdleTimeout);
                         lastRenewAt = clock.ElapsedMilliseconds;
                         if (req.ExpectContinue) await ContinueAsync(tls, ttl.Token);
+                        var commitHandler = options.OnTransferCommitted;
                         var saved = await options.FileAccessContext.RunAsync(() => ArchiveReceiver.SaveAsync(
-                            req.Body, encoding, approved, options.SaveDirectory, options.MaxTransferBytes, ttl.Token));
+                            req.Body, encoding, approved, options.SaveDirectory, options.MaxTransferBytes,
+                            hashFiles: commitHandler is not null, ttl.Token));
                         ttl.CancelAfter(TimeSpan.FromSeconds(60));
                         long committedAt = clock.ElapsedMilliseconds;
                         var committedUtc = DateTimeOffset.UtcNow;
                         Evidence.Record(origin, ReceiverStage.FilesCommitted, saved.Count);
                         Report($"TIMING Upload headersToCommitMs={committedAt - headersAt} bodyBytes={req.Body.BytesRead}");
-                        if (options.OnTransferCommitted is { } commitHandler)
+                        if (commitHandler is not null)
                         {
                             try
                             {
-                                var records = new List<CommittedFileRecord>(saved.Count);
-                                foreach (var savedPath in saved)
-                                {
-                                    string fullPath = Path.GetFullPath(savedPath);
-                                    using var fs = options.FileAccessContext.Run(() =>
-                                        new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read));
-                                    string sha256 = Convert.ToHexString(await SHA256.HashDataAsync(fs, ttl.Token));
-                                    records.Add(new CommittedFileRecord(
-                                        Path.GetFileName(fullPath), fullPath, fs.Length, sha256, committedUtc));
-                                }
+                                var records = saved.Select(file => new CommittedFileRecord(
+                                    Path.GetFileName(file.FullPath), file.FullPath, file.Bytes, file.Sha256!, committedUtc)).ToArray();
                                 var transferOrigin = origin switch
                                 {
                                     PeerOrigin.RemoteOnBoundLink => TransferOrigin.RemoteOnBoundLink,
@@ -398,7 +392,8 @@ public sealed class ReceiverServer : IAsyncDisposable
                             }
                             catch (Exception) { Report("收件已保存，提交回执记录失败"); }
                         }
-                        try { received?.Invoke(saved); } catch (Exception) { Report("收件已保存，界面通知失败"); }
+                        try { received?.Invoke(saved.Select(file => file.FullPath).ToArray()); }
+                        catch (Exception) { Report("收件已保存，界面通知失败"); }
                         Report($"已接收 {saved.Count} 个文件");
                         if (reserved)
                         {

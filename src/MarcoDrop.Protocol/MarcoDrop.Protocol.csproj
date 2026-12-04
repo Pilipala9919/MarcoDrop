@@ -6,5 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ReceiverEvidenceChecks" />
+    <InternalsVisibleTo Include="SenderChecks" />
+    <InternalsVisibleTo Include="MarcoDrop" />
   </ItemGroup>
 </Project>

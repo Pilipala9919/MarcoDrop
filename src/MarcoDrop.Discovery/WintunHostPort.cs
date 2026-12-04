@@ -19,7 +19,7 @@ internal sealed class WintunHostPort : IAx101HostPort
     internal byte[] LocalAddressBytes { get; private set; } = [];
     internal int InterfaceIndex { get; private set; }
     private AddressRow row;
-    private readonly byte[] writeScratch = new byte[2288];
+    private readonly byte[] writeScratch = new byte[IAx101HostPort.MaxPacketBytes];
     private readonly CloseHandle closeAdapter, endSession;
     private readonly ReceivePacket receive;
     private readonly ReleasePacket release, send;
@@ -145,28 +145,38 @@ internal sealed class WintunHostPort : IAx101HostPort
         finally { FreeMibTable(table); }
     }
 
-    public byte[]? ReadFromWindows()
+    public int ReadFromWindows(byte[] storage, int offset)
     {
         nint packet = receive(session, out uint size);
         if (packet == 0)
         {
             int e = Marshal.GetLastPInvokeError();
-            if (e == 259) return null; // ERROR_NO_MORE_ITEMS
+            if (e == 259) return 0; // ERROR_NO_MORE_ITEMS
             throw new Win32Exception(e, "Cannot read the AX101 tunnel.");
         }
         try
         {
-            if (size is < 40 or > 2288) return null;
-            var bytes = new byte[size];
-            Marshal.Copy(packet, bytes, 0, bytes.Length);
-            return bytes;
+            return CopyRingPacket(packet, size, storage, offset);
         }
         finally { release(session, packet); }
     }
 
-    public bool WriteToWindows(ReadOnlySpan<byte> packet)
+    internal static int CopyRingPacket(nint packet, uint size, byte[] storage, int offset)
     {
-        if (packet.Length is < 40 or > 2288) return false;
+        if (size is < 40 or > IAx101HostPort.MaxPacketBytes || (uint)offset > storage.Length || size > storage.Length - offset)
+            return 0;
+        Marshal.Copy(packet, storage, offset, (int)size);
+        return (int)size;
+    }
+
+    public bool WriteToWindows(ReadOnlyMemory<byte> packet)
+    {
+        if (packet.Length is < 40 or > IAx101HostPort.MaxPacketBytes) return false;
+        if (!MemoryMarshal.TryGetArray(packet, out var segment))
+        {
+            packet.Span.CopyTo(writeScratch);
+            segment = new ArraySegment<byte>(writeScratch, 0, packet.Length);
+        }
         nint buffer = allocate(session, (uint)packet.Length);
         if (buffer == 0)
         {
@@ -174,8 +184,7 @@ internal sealed class WintunHostPort : IAx101HostPort
             if (e == 111) return false; // ERROR_BUFFER_OVERFLOW
             throw new Win32Exception(e, "Cannot write to the AX101 tunnel.");
         }
-        packet.CopyTo(writeScratch);
-        Marshal.Copy(writeScratch, 0, buffer, packet.Length);
+        Marshal.Copy(segment.Array!, segment.Offset, buffer, segment.Count);
         send(session, buffer);
         return true;
     }
@@ -185,7 +194,12 @@ internal sealed class WintunHostPort : IAx101HostPort
         if (session == 0) return;
         try
         {
-            for (int i = 0; i < 256 && ReadFromWindows() is not null; i++) { }
+            for (int i = 0; i < 256; i++)
+            {
+                nint packet = receive(session, out _);
+                if (packet == 0) break;
+                release(session, packet);
+            }
         }
         catch (Win32Exception) { }
     }
@@ -305,8 +319,8 @@ internal sealed class WintunSessionPool : IDisposable
     {
         private int _closed;
 
-        public byte[]? ReadFromWindows() => Volatile.Read(ref _closed) == 0 ? inner.ReadFromWindows() : null;
-        public bool WriteToWindows(ReadOnlySpan<byte> packet) => Volatile.Read(ref _closed) == 0 && inner.WriteToWindows(packet);
+        public int ReadFromWindows(byte[] storage, int offset) => Volatile.Read(ref _closed) == 0 ? inner.ReadFromWindows(storage, offset) : 0;
+        public bool WriteToWindows(ReadOnlyMemory<byte> packet) => Volatile.Read(ref _closed) == 0 && inner.WriteToWindows(packet);
         public void Dispose()
         {
             if (Interlocked.Exchange(ref _closed, 1) == 0)

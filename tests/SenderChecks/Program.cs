@@ -1,4 +1,5 @@
 using System.Net;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using MarcoDrop.Protocol;
 
@@ -12,6 +13,7 @@ try
         return;
     }
     var input = Directory.CreateDirectory(Path.Combine(root.FullName, "inputs"));
+    await AdaptiveCompressionChecks.RunAsync(input.FullName);
     string photo = Path.Combine(input.FullName, "相机 01.jpeg");
     string zeros = Path.Combine(input.FullName, "compressible.dat");
     string empty = Path.Combine(input.FullName, "empty.txt");
@@ -65,6 +67,7 @@ try
             }
             catch (ArgumentException) { }
         }
+        var elapsed = Stopwatch.StartNew();
         var receipt = await AirDropSender.SendAsync(ip, ep, "Marco 测试", [photo, zeros, empty],
             new InlineProgress(seen.Add), token.Token, OpenLease, format.SupportsDvZip, serviceId, confirmed);
         Check(receipt.ReceiverName == "本机收件端" && receipt.BytesSent == new FileInfo(photo).Length + new FileInfo(zeros).Length,
@@ -76,6 +79,10 @@ try
         Check(leases.Count == 2 && !leaseOpen && returned == 2, "discovery and transfer leases closed");
         var expectedStages = Enum.GetValues<SendStage>().Where(stage => confirmed == null || stage != SendStage.Discovering);
         Check(seen.Select(x => x.Stage).Distinct().SequenceEqual(expectedStages), "progress stages");
+        var uploads = seen.Where(p => p.Stage == SendStage.Uploading).Select(p => p.BytesSent).ToArray();
+        Check(uploads[0] == 0 && uploads[1] is > 0 and <= 65536 && uploads[^1] == receipt.BytesSent &&
+            uploads.SequenceEqual(uploads.Distinct().Order()) && uploads.Length <= 3 + elapsed.ElapsedMilliseconds / 100,
+            "upload reports start, first read and final byte; intermediate updates limited to 10 Hz");
         if (confirmed != null)
         {
             Check(!confirmed.IsCurrent, "proof consumed");
@@ -157,7 +164,7 @@ try
             await AirDropSender.SendAsync(ip, new(ip, receiver.Port), "Marco", [photo], new InlineProgress(p =>
             {
                 stages.Add(p.Stage);
-                if (p.Stage == SendStage.Uploading && p.BytesSent >= 512 * 1024) cancel.Cancel();
+                if (p.Stage == SendStage.Uploading && p.BytesSent > 0) cancel.Cancel();
             }), cancel.Token);
             throw new Exception("cancelled upload reported as success");
         }

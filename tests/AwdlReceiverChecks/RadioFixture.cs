@@ -159,16 +159,23 @@ internal sealed class RadioFixture : IDisposable
         internal readonly Queue<byte[]> DnsOutput = [];
         internal int Scope => id;
         internal byte[]? InFlight, LastDelivered;
-        public byte[]? ReadFromWindows()
+        internal byte[]? TakePacket()
         {
             if (InFlight != null) return null;
             return InFlight = DnsOutput.TryDequeue(out var dns) ? dns : fixture.tcp.Read("packet",id);
         }
-        public bool WriteToWindows(ReadOnlySpan<byte> packet)
+        public int ReadFromWindows(byte[] storage, int offset)
+        {
+            byte[]? packet = TakePacket();
+            if (packet == null) return 0;
+            packet.CopyTo(storage, offset);
+            return packet.Length;
+        }
+        public bool WriteToWindows(ReadOnlyMemory<byte> packet)
         {
             if (LastDelivered != null) return false;
             LastDelivered = packet.ToArray();
-            if (packet[6] == 6) fixture.tcp.Call("input",id,Convert.ToHexString(packet));
+            if (packet.Span[6] == 6) fixture.tcp.Call("input",id,Convert.ToHexString(packet.Span));
             return true;
         }
         public void Dispose() { InFlight = LastDelivered = null; }
@@ -200,28 +207,29 @@ internal sealed class RadioFixture : IDisposable
             token = binding.Token;
         }
 
-        public byte[]? ReadFromWindows()
+        public int ReadFromWindows(byte[] storage, int offset)
         {
-            byte[]? packet = host.ReadFromWindows();
-            if (packet is null) return null;
+            byte[]? packet = host.TakePacket();
+            if (packet is null) return 0;
             if (!device.WritePacket(token,packet) || port.Radio(false,buffer,buffer.Length) != packet.Length ||
                 !buffer.AsSpan(0,packet.Length).SequenceEqual(packet))
                 throw new InvalidDataException("The Windows-to-radio datagram changed in the device port.");
             ++radio.PortPackets;
-            return buffer.AsSpan(0,packet.Length).ToArray();
+            buffer.AsSpan(0,packet.Length).CopyTo(storage.AsSpan(offset));
+            return packet.Length;
         }
 
-        public bool WriteToWindows(ReadOnlySpan<byte> packet)
+        public bool WriteToWindows(ReadOnlyMemory<byte> packet)
         {
             var copy = packet.ToArray();
             if (port.Radio(true,copy,copy.Length) != copy.Length || device.ReadPacket(token,buffer) != copy.Length ||
-                !buffer.AsSpan(0,copy.Length).SequenceEqual(packet))
+                !buffer.AsSpan(0,copy.Length).SequenceEqual(packet.Span))
                 throw new InvalidDataException("The radio-to-Windows datagram changed in the device port.");
             if (!radio.PeerHandshakeConfirmed && copy[6] == 6 &&
                 device.ReadBinding() is { Stage: Ax101LinkStage.Proven } full && full.Token == token)
                 radio.PeerHandshakeConfirmed = true;
             ++radio.PortPackets;
-            return host.WriteToWindows(buffer.AsSpan(0,copy.Length));
+            return host.WriteToWindows(buffer.AsMemory(0,copy.Length));
         }
 
         public void Dispose() { port.Dispose(); host.Dispose(); }
@@ -232,12 +240,12 @@ internal sealed class RadioFixture : IDisposable
         private byte[]? pending;
         public bool TryForwardToRadio(AwdlLink link, long nowUs)
         {
-            pending ??= host.ReadFromWindows();
+            pending ??= host.TakePacket();
             if (pending == null || !link.TrySendIpv6(pending, nowUs)) return false;
             pending = null; return true;
         }
         public int DeliverFromRadio(AwdlLink link, ReadOnlyMemory<byte> frame, AwdlChannel channel, long nowUs) =>
-            link.TryReceive(frame,channel,nowUs,out var packets) && packets.Count == 1 && host.WriteToWindows(packets[0].Span) ? 1 : 0;
+            link.TryReceive(frame,channel,nowUs,out var packets) && packets.Count == 1 && host.WriteToWindows(packets[0]) ? 1 : 0;
         public void Dispose() { pending = null; host.Dispose(); }
     }
 

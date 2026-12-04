@@ -17,7 +17,9 @@ internal interface IAx101IpDevice
 {
     Ax101Binding? ReadBinding();
     int ReadPacket(ulong token, byte[] destination);
-    bool WritePacket(ulong token, byte[] packet);
+    bool WritePacket(ulong token, ReadOnlySpan<byte> packet);
+    bool WriteBufferedPacket(ulong token, byte[] buffer, int length) =>
+        WritePacket(token, buffer.AsSpan(Ax101IpDevice.TokenHeaderBytes, length));
     ulong SelectOutbound(ulong token, ushort local, ushort remote) => throw new NotSupportedException();
     void ReleaseOutbound(ulong token, ulong selection) => throw new NotSupportedException();
 }
@@ -30,6 +32,7 @@ internal delegate int Ax101PortCall(uint code, byte[]? input, int inputBytes, by
 internal sealed class Ax101IpDevice(Ax101PortCall call) : IAx101IpDevice
 {
     internal const int Mtu = 1500;
+    internal const int TokenHeaderBytes = 12;
     internal const uint QueryBinding = 0x0022a02c, DequeueIpv6 = 0x0022a030, EnqueueIpv6 = 0x0022a034;
     internal const uint OpenOutbound = 0x0022a038, CloseOutbound = 0x0022a03c;
     private readonly byte[] descriptor = new byte[32], readToken = new byte[12], envelope = new byte[12 + Mtu];
@@ -79,18 +82,27 @@ internal sealed class Ax101IpDevice(Ax101PortCall call) : IAx101IpDevice
         return length;
     }
 
-    public bool WritePacket(ulong token, byte[] packet)
+    public bool WritePacket(ulong token, ReadOnlySpan<byte> packet)
     {
         if (packet.Length is < 40 or > Mtu) throw new InvalidDataException("Invalid outbound AX101 IPv6 length.");
-        WriteToken(envelope, token);
-        packet.CopyTo(envelope, 12);
-        int error = call(EnqueueIpv6, envelope, 12 + packet.Length, null, 0, out int length);
+        packet.CopyTo(envelope.AsSpan(TokenHeaderBytes));
+        return WriteBufferedPacket(token, envelope, packet.Length);
+    }
+
+    // The pump reserves the IOCTL header before reading a packet from Wintun.
+    // A busy reply leaves its payload in place for the next attempt.
+    public bool WriteBufferedPacket(ulong token, byte[] buffer, int length)
+    {
+        if (length is < 40 or > Mtu || buffer.Length - TokenHeaderBytes < length)
+            throw new InvalidDataException("Invalid outbound AX101 IPv6 length.");
+        WriteToken(buffer, token);
+        int error = call(EnqueueIpv6, buffer, TokenHeaderBytes + length, null, 0, out int returned);
         if (error != 0)
         {
             if (error is 170 or 549 or 1237) return false; // ERROR_BUSY / ERROR_REQUEST_NOT_ACCEPTED / ERROR_RETRY: packet was not consumed
             throw Failure(error);
         }
-        if (length != 0) throw new InvalidDataException("Invalid AX101 transmit result.");
+        if (returned != 0) throw new InvalidDataException("Invalid AX101 transmit result.");
         return true;
     }
 

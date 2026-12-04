@@ -478,11 +478,14 @@ public partial class SendWindow : Window
                 if (!TransferProgress.IsIndeterminate)
                     Motion.Progress(TransferProgress, Math.Clamp(100d * update.BytesSent / update.TotalBytes, 0, 100));
             });
-            var receipt = await AirDropSender.SendAsync(current.Address, item.Peer.Endpoint, Environment.MachineName, files,
+            var selectedFiles = files;
+            // Keep file opens, compression and TLS off the dispatcher. Progress<T>
+            // above posts back to it, and the scoped radio lease has no UI affinity.
+            var receipt = await Task.Run(() => AirDropSender.SendCoreAsync(current.Address, item.Peer.Endpoint, Environment.MachineName, selectedFiles,
                 progress, source.Token, openOutbound: (ep, port) => Lease(current, token, ep, port),
                 peerSupportsDvZip: item.Peer.SupportsDvZip, senderServiceId: serviceInstance, discovered: item.Confirmed,
-                fileAccess: DailyUserFiles.Context);
-            SendStatus.Text = $"「{DisplayText.Plain(receipt.ReceiverName)}」已确认接收 {files.Length} 个文件。";
+                fileAccess: DailyUserFiles.Context, preferSmallerBlocks: AwdlInterfaces.IsAx101(current.Id, current.Name)), source.Token);
+            SendStatus.Text = $"「{DisplayText.Plain(receipt.ReceiverName)}」已确认接收 {receipt.Files.Count} 个文件。";
             try { recordReceipt(token, receipt); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             { SendStatus.Text += " 会话记录写入失败。" + DisplayText.Plain(ex.Message); }

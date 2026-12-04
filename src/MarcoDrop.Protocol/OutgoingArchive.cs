@@ -38,19 +38,22 @@ internal static class OutgoingArchive
 {
     private const int BlockSize = 65536;
     internal static async Task<IReadOnlyList<SentFileEvidence>> WriteAsync(Stream network, IReadOnlyList<SendFile> files, bool dvZip,
-        Action<int> progress, CancellationToken token)
+        Action<int> progress, CancellationToken token, bool preferSmallerBlocks = false)
     {
         var sentFiles = new List<SentFileEvidence>(files.Count);
         using var chunks = new ChunkWriter(network, token);
         var encoded = new byte[BlockSize + 4];
         var plain = new byte[BlockSize];
         int used = 0;
+        int skipsLeft = 0;
+        int currentFileBytes = 0;
+        bool previousStrongBlock = false;
         using var compressed = new MemoryStream(BlockSize + 64);
         // Keep scoped file reads, estimates and archive names on the same open handles.
         var scratch = new byte[BlockSize];
         await using (var gzip = dvZip ? null : new GZipStream(chunks, CompressionLevel.Fastest, leaveOpen: true))
         {
-            async ValueTask AppendAsync(ReadOnlyMemory<byte> input)
+            async ValueTask AppendAsync(ReadOnlyMemory<byte> input, bool fileContent = false)
             {
                 if (gzip != null) { await gzip.WriteAsync(input, token); return; }
                 while (!input.IsEmpty)
@@ -58,6 +61,7 @@ internal static class OutgoingArchive
                     int take = Math.Min(input.Length, BlockSize - used);
                     input[..take].CopyTo(plain.AsMemory(used));
                     used += take;
+                    if (fileContent) currentFileBytes += take;
                     input = input[take..];
                     if (used == BlockSize) await FlushBlockAsync();
                 }
@@ -66,10 +70,25 @@ internal static class OutgoingArchive
             async ValueTask FlushBlockAsync()
             {
                 token.ThrowIfCancellationRequested();
-                compressed.SetLength(0);
-                using (var block = new ZLibStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
-                    block.Write(plain, 0, used);
-                int packed = (int)compressed.Length;
+                int packed = used;
+                if (skipsLeft == 0 || used != BlockSize || HasLowDiversityWindow(plain))
+                {
+                    compressed.SetLength(0);
+                    // Promote only continuation blocks of the same compressible file on
+                    // a bandwidth-limited link. A noisy transition gets one fast trial.
+                    var level = previousStrongBlock && currentFileBytes == BlockSize && HasLowDiversityWindow(plain)
+                        ? CompressionLevel.Optimal : CompressionLevel.Fastest;
+                    using (var block = new ZLibStream(compressed, level, leaveOpen: true))
+                        block.Write(plain, 0, used);
+                    packed = (int)compressed.Length;
+                    // After a saving below 1%, allow at most three full blocks (192 KiB)
+                    // to bypass zlib. A full probe will catch patterns the samples miss.
+                    skipsLeft = used - packed < used / 100 ? 3 : 0;
+                }
+                else skipsLeft--;
+                previousStrongBlock = preferSmallerBlocks && currentFileBytes >= BlockSize * 7 / 8 &&
+                    used == BlockSize && used - packed >= BlockSize / 8;
+                currentFileBytes = 0;
                 bool stored = packed >= used;
                 int n = stored ? used : packed;
                 BinaryPrimitives.WriteUInt32BigEndian(encoded, (uint)n | (stored ? 0x80000000u : 0u));
@@ -82,6 +101,9 @@ internal static class OutgoingArchive
             await AppendAsync(Member(".", inode++, 0x41ed, 0));
             foreach (var file in files)
             {
+                skipsLeft = 0;
+                currentFileBytes = 0;
+                previousStrongBlock = false;
                 using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 await AppendAsync(Member("./" + file.Name, inode++, 0x81a4, file.Length));
                 for (long left = file.Length; left > 0;)
@@ -90,7 +112,7 @@ internal static class OutgoingArchive
                     int n = await file.Source.ReadAsync(scratch.AsMemory(0, (int)Math.Min(scratch.Length, left)), token);
                     if (n == 0) throw new EndOfStreamException("发送文件在传输期间变短。");
                     digest.AppendData(scratch, 0, n);
-                    await AppendAsync(scratch.AsMemory(0, n));
+                    await AppendAsync(scratch.AsMemory(0, n), fileContent: true);
                     left -= n;
                     progress(n);
                 }
@@ -104,6 +126,23 @@ internal static class OutgoingArchive
         await network.WriteAsync("0\r\n\r\n"u8.ToArray(), token);
         await network.FlushAsync(token);
         return sentFiles;
+    }
+
+    private static bool HasLowDiversityWindow(ReadOnlySpan<byte> block)
+    {
+        // Four 256-byte samples cost 1/64 of a full block. For uniform independent
+        // bytes the expected number of equal pairs per sample is 127.5. Text,
+        // padding and other skewed data can request a full trial immediately.
+        Span<int> counts = stackalloc int[256];
+        for (int window = 0; window < 4; window++)
+        {
+            counts.Clear();
+            int equalPairs = 0;
+            foreach (byte value in block.Slice(window * (block.Length - 256) / 3, 256))
+                equalPairs += counts[value]++;
+            if (equalPairs >= 180) return true;
+        }
+        return false;
     }
 
     // POSIX portable ASCII CPIO has no padding between its 76-byte header,

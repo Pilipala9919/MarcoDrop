@@ -37,9 +37,14 @@ internal static class TransferFileAccessChecks
         var prior = Path.Combine(incoming, Path.GetFileName(source));
         await File.WriteAllTextAsync(prior, "older");
         await Send();
-        if (receive.AsyncCalls != 2 || receive.SyncCalls != 1 || commits.Count != 1 ||
+        if (receive.AsyncCalls != 2 || receive.SyncCalls != 0 || commits.Count != 1 ||
             commits[0].Files.Single().FullPath == prior || await File.ReadAllTextAsync(prior) != "older")
             throw new Exception("File authorization, commit evidence or preservation of old files failed.");
+        var record = commits[0].Files.Single();
+        await using var stored = File.OpenRead(record.FullPath);
+        var storedHash = await System.Security.Cryptography.SHA256.HashDataAsync(stored);
+        if (record.Bytes != stored.Length || record.Sha256 != Convert.ToHexString(storedHash))
+            throw new Exception("The streaming receipt must match the committed file at its final, collision-free path.");
         Console.WriteLine("File access checks passed: denied source, denied inbox, receipt hashing and no overwrite.");
     }
 

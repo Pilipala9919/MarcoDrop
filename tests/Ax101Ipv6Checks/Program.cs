@@ -134,8 +134,10 @@ Check(multiTraffic.IsMultiPeer &&
         localNa.AsSpan(24, 16).SequenceEqual(localIp) &&
         Ax101Traffic.VerifyTransportChecksum(localNa),
         "local EUI-64 NA synthesis for outbound Wintun multicast NS");
-    var upgradedNs = multiTraffic.UpgradeOutboundNeighborSolicitation(mcastNs);
-    Check(upgradedNs.Length == 72 && upgradedNs[64] == 1 && upgradedNs[65] == 1 &&
+    var upgradedNs = new byte[72];
+    mcastNs.CopyTo(upgradedNs, 0);
+    int upgradedLength = multiTraffic.UpgradeOutboundNeighborSolicitation(upgradedNs, mcastNs.Length);
+    Check(upgradedLength == 72 && upgradedNs[64] == 1 && upgradedNs[65] == 1 &&
         upgradedNs[71] == 3 && Ax101Traffic.VerifyTransportChecksum(upgradedNs) &&
         multiTraffic.Allows(upgradedNs, false),
         "64B Wintun multicast NS upgraded to 72B RFC 4861 SLLA NS");
@@ -213,8 +215,13 @@ internal sealed class Host : IAx101HostPort
     public readonly Queue<byte[]> Output = [];
     public readonly List<byte[]> Input = [];
     public int Closed;
-    public byte[]? ReadFromWindows() => Output.TryDequeue(out var current) ? current : null;
-    public bool WriteToWindows(ReadOnlySpan<byte> packet) { Input.Add(packet.ToArray()); return true; }
+    public int ReadFromWindows(byte[] storage, int offset)
+    {
+        if (!Output.TryDequeue(out var current)) return 0;
+        current.CopyTo(storage, offset);
+        return current.Length;
+    }
+    public bool WriteToWindows(ReadOnlyMemory<byte> packet) { Input.Add(packet.ToArray()); return true; }
     public void Dispose() => Closed++;
 }
 

@@ -6,8 +6,9 @@ namespace MarcoDrop.Discovery;
 
 internal interface IAx101HostPort : IDisposable
 {
-    byte[]? ReadFromWindows();
-    bool WriteToWindows(ReadOnlySpan<byte> packet);
+    const int MaxPacketBytes = 2288;
+    int ReadFromWindows(byte[] storage, int offset);
+    bool WriteToWindows(ReadOnlyMemory<byte> packet);
 }
 
 /// <summary>IPv6 exchange between one AWDL peer and the dedicated MarcoDrop Windows interface.</summary>
@@ -16,7 +17,8 @@ public sealed class Ax101Ipv6Bridge : IAwdlIpv6Port
     private readonly IAx101HostPort host;
     private readonly Ax101Traffic traffic;
     private readonly object gate = new();
-    private byte[]? pending;
+    private readonly byte[] pending = new byte[IAx101HostPort.MaxPacketBytes];
+    private int pendingLength;
     private long queuedAt;
     private bool disposed;
 
@@ -38,17 +40,17 @@ public sealed class Ax101Ipv6Bridge : IAwdlIpv6Port
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             if (nowUs < 0) throw new ArgumentOutOfRangeException(nameof(nowUs));
-            if (pending != null && (nowUs < queuedAt || nowUs - queuedAt >= AwdlPeerClock.MaxElapsedMicroseconds))
-                pending = null;
-            if (pending == null)
+            if (pendingLength != 0 && (nowUs < queuedAt || nowUs - queuedAt >= AwdlPeerClock.MaxElapsedMicroseconds))
+                pendingLength = 0;
+            if (pendingLength == 0)
             {
-                var packet = host.ReadFromWindows();
-                if (packet == null || !traffic.Allows(packet, fromPeer: false)) return false;
-                pending = packet;
+                int length = host.ReadFromWindows(pending, 0);
+                if (length == 0 || !traffic.Allows(pending.AsSpan(0,length), fromPeer: false)) return false;
+                pendingLength = length;
                 queuedAt = nowUs;
             }
-            if (!link.TrySendIpv6(pending, nowUs)) return false;
-            pending = null;
+            if (!link.TrySendIpv6(pending.AsSpan(0,pendingLength), nowUs)) return false;
+            pendingLength = 0;
             return true;
         }
     }
@@ -62,7 +64,7 @@ public sealed class Ax101Ipv6Bridge : IAwdlIpv6Port
             if (!link.TryReceive(mpdu, channel, nowUs, out var packets)) return 0;
             int delivered = 0;
             foreach (var packet in packets)
-                if (traffic.Allows(packet.Span, fromPeer: true) && host.WriteToWindows(packet.Span)) delivered++;
+                if (traffic.Allows(packet.Span, fromPeer: true) && host.WriteToWindows(packet)) delivered++;
             return delivered;
         }
     }
@@ -73,7 +75,7 @@ public sealed class Ax101Ipv6Bridge : IAwdlIpv6Port
         {
             if (disposed) return;
             disposed = true;
-            pending = null;
+            pendingLength = 0;
             host.Dispose();
         }
     }
@@ -162,14 +164,13 @@ internal sealed class Ax101Traffic
         return true;
     }
 
-    internal byte[] UpgradeOutboundNeighborSolicitation(byte[] packet)
+    internal int UpgradeOutboundNeighborSolicitation(Span<byte> storage, int length)
     {
-        if (packet.Length != 64 || (packet[0] >> 4) != 6 || packet[6] != 58 || packet[7] != 255 ||
-            packet[40] != 135 || packet[41] != 0 || !packet.AsSpan(8, 16).SequenceEqual(LocalAddress))
-            return packet;
-        var upgraded = new byte[72];
-        packet.CopyTo(upgraded.AsSpan(0, 64));
-        BinaryPrimitives.WriteUInt16BigEndian(upgraded.AsSpan(4, 2), 32);
+        if (length != 64 || storage.Length < 72 || (storage[0] >> 4) != 6 || storage[6] != 58 || storage[7] != 255 ||
+            storage[40] != 135 || storage[41] != 0 || !storage.Slice(8, 16).SequenceEqual(LocalAddress))
+            return length;
+        var upgraded = storage[..72];
+        BinaryPrimitives.WriteUInt16BigEndian(upgraded[4..], 32);
         upgraded[42] = 0;
         upgraded[43] = 0;
         upgraded[64] = 1; // Source Link-Layer Address
@@ -181,8 +182,8 @@ internal sealed class Ax101Traffic
         upgraded[70] = (byte)(localMac >> 8);
         upgraded[71] = (byte)localMac;
         ushort sum = ComputeTransportChecksum(upgraded);
-        BinaryPrimitives.WriteUInt16BigEndian(upgraded.AsSpan(42, 2), sum);
-        return upgraded;
+        BinaryPrimitives.WriteUInt16BigEndian(upgraded[42..], sum);
+        return upgraded.Length;
     }
 
     internal static bool VerifyTransportChecksum(ReadOnlySpan<byte> packet) =>

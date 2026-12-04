@@ -3,7 +3,7 @@ param([Parameter(Mandatory)][string]$Launcher,[ValidateSet('Full','Lite')][strin
 
 $ErrorActionPreference = 'Stop'
 $entry = Get-Item -LiteralPath $Launcher
-if ($entry.Name -cne 'Run-MarcoDrop.ps1') { throw 'Expected the 1.0.1 complete delivery launcher.' }
+if ($entry.Name -cne 'Run-MarcoDrop.ps1') { throw 'Expected the Windows release launcher.' }
 $bundle = $entry.DirectoryName
 $result = & $entry.FullName -VerifyBundleOnly
 if ($result.VerifiedInputs -ne 10 -or !$result.ArchiveDependenciesPresent) { throw 'Bundle verification failed.' }
@@ -42,5 +42,8 @@ try { Get-DailySendPaths $files[0] $batch | Out-Null } catch { $rejected = $true
 if (!$rejected) { throw 'Ambiguous batch was accepted.' }
 $moved = & (Join-Path $PSScriptRoot 'Test-PreviewBundleRelocation.ps1') -Launcher $entry.FullName
 if (!$moved.MissingAndAlteredFirmwareRejected) { throw 'Relocation or tamper check failed.' }
-[pscustomobject]@{ Release = '1.0.1'; Edition=$result.Edition; VerifiedInputs = 10; EmbeddedEntryHashes = 3; FileSelectionCases = 3
+$release = $result.Release
+if (!$release -and (Test-Path -LiteralPath (Join-Path $bundle 'MarcoDrop-1.0.1-source.zip'))) { $release = '1.0.1' }
+if (!$release) { throw 'Could not identify the verified release.' }
+[pscustomobject]@{ Release = $release; Edition=$result.Edition; VerifiedInputs = 10; EmbeddedEntryHashes = 3; FileSelectionCases = 3
     RuntimeConfigChecked = $true; RuntimeReadyOnThisPC=$status.Ready; Relocated = $true; HardwareAccessed = $false }

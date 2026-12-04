@@ -28,7 +28,7 @@ New-Item -ItemType Directory -Force artifacts/wlan-inventory | Out-Null
 
 ## 构建与测试
 
-运行以下检查可复验桌面发件端。第三条在 IPv6 回环上传输 350,000 字节和 100 MiB 随机数据，并核对接收文件的 SHA-256。输出包含设备协议交互、接收端自动同意、首块数据和最终回执的耗时。测试不包含蓝牙唤醒、射频发现和手动点选的时间。
+运行以下检查可复验桌面发件端。第三条在 IPv6 回环上传输三份可重复生成的文件，包括 350,000 字节和 100 MiB 伪随机数据，以及 100 MiB 重复数据。每次核对输入、发件回执、收件回执和落盘文件的 SHA-256。输出分别记录上传、等候最终 HTTP 确认的时间，以及编码后的 HTTP 请求体字节数。基准包含本机协议发现和自动同意，不经过无线链路。
 
 ```powershell
 dotnet run -c Release --project tests/DesktopSendChecks

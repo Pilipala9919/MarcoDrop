@@ -138,10 +138,17 @@ public static class AirDropSender
         };
     }
 
-    public static async Task<SendReceipt> SendAsync(IPAddress localAddress, IPEndPoint peer, string senderName,
+    public static Task<SendReceipt> SendAsync(IPAddress localAddress, IPEndPoint peer, string senderName,
         IReadOnlyList<string> files, IProgress<SendProgress>? progress = null, CancellationToken cancellationToken = default,
         Func<IPEndPoint, int, IDisposable>? openOutbound = null, bool? peerSupportsDvZip = null,
         string? senderServiceId = null, AirDropDiscoveredReceiver? discovered = null, TransferFileAccess? fileAccess = null)
+        => SendCoreAsync(localAddress, peer, senderName, files, progress, cancellationToken, openOutbound,
+            peerSupportsDvZip, senderServiceId, discovered, fileAccess, preferSmallerBlocks: false);
+
+    internal static async Task<SendReceipt> SendCoreAsync(IPAddress localAddress, IPEndPoint peer, string senderName,
+        IReadOnlyList<string> files, IProgress<SendProgress>? progress, CancellationToken cancellationToken,
+        Func<IPEndPoint, int, IDisposable>? openOutbound, bool? peerSupportsDvZip,
+        string? senderServiceId, AirDropDiscoveredReceiver? discovered, TransferFileAccess? fileAccess, bool preferSmallerBlocks)
     {
         ValidateEndpoints(localAddress, peer);
         ArgumentNullException.ThrowIfNull(files);
@@ -199,12 +206,18 @@ public static class AirDropSender
                 (dvZip ? "application/x-dvzip" : "application/x-cpio") + "\r\nConnection: keep-alive\r\nTransfer-Encoding: chunked\r\n\r\n";
             var uploadStarted = DateTimeOffset.UtcNow;
             await connection.Stream.WriteAsync(Encoding.ASCII.GetBytes(header), deadline.Token);
+            long lastProgressAt = 0;
             var sentFiles = await OutgoingArchive.WriteAsync(connection.Stream, sources, dvZip, n =>
             {
                 deadline.CancelAfter(TimeSpan.FromMinutes(3));
                 sent += n;
-                Report(SendStage.Uploading);
-            }, deadline.Token);
+                long now = Stopwatch.GetTimestamp();
+                if (sent == n || sent == total || Stopwatch.GetElapsedTime(lastProgressAt, now) >= TimeSpan.FromMilliseconds(100))
+                {
+                    lastProgressAt = now;
+                    Report(SendStage.Uploading);
+                }
+            }, deadline.Token, preferSmallerBlocks && openOutbound != null && localAddress.IsIPv6LinkLocal);
             Report(SendStage.AwaitingReceipt);
             deadline.CancelAfter(TimeSpan.FromSeconds(35));
             if ((await connection.ResponseAsync("/Upload", deadline.Token)).Length != 0)

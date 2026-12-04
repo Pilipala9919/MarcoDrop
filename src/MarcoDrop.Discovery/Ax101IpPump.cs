@@ -135,8 +135,9 @@ internal sealed class Ax101IpPump(IAx101IpDevice radio, Func<Ax101Traffic, Ax101
             try { diagLog(message); } catch { }
         }
         byte[] input = new byte[Ax101IpDevice.Mtu];
-        byte[]? output = null;
-        int inputLength = 0;
+        const int header = Ax101IpDevice.TokenHeaderBytes;
+        byte[] outputBuffer = new byte[header + IAx101HostPort.MaxPacketBytes];
+        int inputLength = 0, outputLength = 0;
         ulong inputSelection = 0, outputSelection = 0;
         long inputSince = 0, outputSince = 0, nextCheck = 0, lastActiveAt = 0;
         const long maxHoldMs = 3L * AwdlPeerClock.MaxElapsedMicroseconds / 1000;
@@ -147,7 +148,7 @@ internal sealed class Ax101IpPump(IAx101IpDevice radio, Func<Ax101Traffic, Ax101
             lock (traffic)
             {
                 if (inputLength > 0 && traffic.SelectedId(input.AsSpan(0, inputLength), true) != inputSelection) inputLength = 0;
-                if (output != null && traffic.SelectedId(output, false) != outputSelection) output = null;
+                if (outputLength != 0 && traffic.SelectedId(outputBuffer.AsSpan(header, outputLength), false) != outputSelection) outputLength = 0;
                 if (inputLength == 0)
                 {
                     inputLength = radio.ReadPacket(binding.Token, input);
@@ -182,55 +183,58 @@ internal sealed class Ax101IpPump(IAx101IpDevice radio, Func<Ax101Traffic, Ax101
                         }
                     }
                 }
-                if (inputLength != 0 && host.WriteToWindows(input.AsSpan(0, inputLength)))
+                if (inputLength != 0 && host.WriteToWindows(input.AsMemory(0, inputLength)))
                 {
                     inputLength = 0;
                     progress = true;
                 }
-                if (output == null)
+                if (outputLength == 0)
                 {
-                    output = host.ReadFromWindows();
-                    if (output != null)
+                    // Only refill after the driver has consumed (or invalidated) the held datagram.
+                    outputLength = host.ReadFromWindows(outputBuffer, header);
+                    if (outputLength != 0)
                     {
                         outputSince = now;
                         progress = true;
+                        var output = outputBuffer.AsSpan(header, outputLength);
                         if (traffic.TryBuildLocalNeighborAdvertisement(output, out var localNa))
                         {
                             _ = host.WriteToWindows(localNa);
-                            output = traffic.UpgradeOutboundNeighborSolicitation(output);
+                            outputLength = traffic.UpgradeOutboundNeighborSolicitation(outputBuffer.AsSpan(header), outputLength);
+                            output = outputBuffer.AsSpan(header, outputLength);
                             LogDiag($"Wintun 本地合成邻居可达应答 NA（{new IPAddress(localNa.AsSpan(8, 16))}, 出站 NS={output.Length}B）");
                         }
-                        if (output.Length > Ax101IpDevice.Mtu || !Allowed(output, fromPeer: false))
+                        if (outputLength > Ax101IpDevice.Mtu || !Allowed(output, fromPeer: false))
                         {
-                            if (output.Length >= 44 && (output[0] >> 4) == 6 &&
+                            if (outputLength >= 44 && (output[0] >> 4) == 6 &&
                                 (output[6] == 6 || (output[6] == 58 && output[40] <= 4)))
                             {
-                                string detail = output[6] == 6 && output.Length >= 60
-                                    ? $"TCP {BinaryPrimitives.ReadUInt16BigEndian(output.AsSpan(40))}" +
-                                      $"->{BinaryPrimitives.ReadUInt16BigEndian(output.AsSpan(42))} flags=0x{output[53]:X2}"
+                                string detail = output[6] == 6 && outputLength >= 60
+                                    ? $"TCP {BinaryPrimitives.ReadUInt16BigEndian(output[40..])}" +
+                                      $"->{BinaryPrimitives.ReadUInt16BigEndian(output[42..])} flags=0x{output[53]:X2}"
                                     : $"ICMPv6 type={output[40]} code={output[41]}";
-                                LogDiag($"Wintun 过滤出站包（{detail}, {output.Length}B）");
+                                LogDiag($"Wintun 过滤出站包（{detail}, {outputLength}B）");
                             }
-                            output = null;
+                            outputLength = 0;
                         }
                         else
                         {
                             outputSelection = traffic.SelectedId(output, false);
-                            if (output[6] == 6 && output.Length >= 60 && (output[53] & 0x07) != 0)
+                            if (output[6] == 6 && outputLength >= 60 && (output[53] & 0x07) != 0)
                             {
-                                ushort sp = BinaryPrimitives.ReadUInt16BigEndian(output.AsSpan(40));
-                                ushort dp = BinaryPrimitives.ReadUInt16BigEndian(output.AsSpan(42));
-                                LogDiag($"Wintun 发出出站 TCP（:{sp} -> [{new IPAddress(output.AsSpan(24, 16))}]:{dp}, flags=0x{output[53]:X2}, {output.Length}B）");
+                                ushort sp = BinaryPrimitives.ReadUInt16BigEndian(output[40..]);
+                                ushort dp = BinaryPrimitives.ReadUInt16BigEndian(output[42..]);
+                                LogDiag($"Wintun 发出出站 TCP（:{sp} -> [{new IPAddress(output.Slice(24, 16))}]:{dp}, flags=0x{output[53]:X2}, {outputLength}B）");
                             }
                         }
                     }
                 }
-                if (output != null && radio.WritePacket(binding.Token, output))
+                if (outputLength != 0 && radio.WriteBufferedPacket(binding.Token, outputBuffer, outputLength))
                 {
-                    output = null;
+                    outputLength = 0;
                     progress = true;
                 }
-                if (output == null && traffic.MdnsBrowser.TryWriteQuery(now, writeBrowseQuery)) progress = true;
+                if (outputLength == 0 && traffic.MdnsBrowser.TryWriteQuery(now, writeBrowseQuery)) progress = true;
             }
             return progress;
         }
@@ -249,7 +253,7 @@ internal sealed class Ax101IpPump(IAx101IpDevice radio, Func<Ax101Traffic, Ax101
                     nextCheck = now + 100;
                 }
                 if (inputLength > 0 && now - inputSince >= maxHoldMs) inputLength = 0;
-                if (output != null && now - outputSince >= maxHoldMs) output = null;
+                if (outputLength != 0 && now - outputSince >= maxHoldMs) outputLength = 0;
 
                 bool any = false, more = false;
                 for (int i = 0; i < 256; i++)

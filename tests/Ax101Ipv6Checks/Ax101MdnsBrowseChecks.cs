@@ -95,9 +95,9 @@ internal static class Ax101MdnsBrowseChecks
         if (!value) throw new InvalidDataException("Direct mDNS browse: " + reason);
     }
 
-    private static (string, ushort) Question(byte[] packet)
+    private static (string, ushort) Question(ReadOnlySpan<byte> packet)
     {
-        var dns = packet.AsSpan(48);
+        var dns = packet[48..];
         Check(TryDecodeDnsName(dns, 12, out var name, out var end) && end + 4 == dns.Length &&
             BinaryPrimitives.ReadUInt16BigEndian(dns[4..]) == 1 && BinaryPrimitives.ReadUInt16BigEndian(dns[(end + 2)..]) == 1,
             "one standard multicast question");
@@ -167,7 +167,7 @@ internal static class Ax101MdnsBrowseChecks
             if (!pending) return 0;
             pending = false; response.CopyTo(destination, 0); return response.Length;
         }
-        public bool WritePacket(ulong token, byte[] packet)
+        public bool WritePacket(ulong token, ReadOnlySpan<byte> packet)
         {
             Check(token == 123 && Question(packet) == (Service, Ptr), "bound pump dispatched a multicast PTR");
             pending = true; return true;
@@ -177,8 +177,8 @@ internal static class Ax101MdnsBrowseChecks
     private sealed class FakeHost : IAx101HostPort
     {
         internal readonly TaskCompletionSource Received = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public byte[]? ReadFromWindows() => null;
-        public bool WriteToWindows(ReadOnlySpan<byte> packet) { Received.TrySetResult(); return true; }
+        public int ReadFromWindows(byte[] storage, int offset) => 0;
+        public bool WriteToWindows(ReadOnlyMemory<byte> packet) { Received.TrySetResult(); return true; }
         public void Dispose() { }
     }
 
