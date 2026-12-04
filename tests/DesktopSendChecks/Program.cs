@@ -1,5 +1,28 @@
 using MarcoDrop.Desktop;
 
+if (args.Length != 0)
+{
+    if (args.Length is < 3 or > 4 || args[0] != "--strict-daily-files")
+    {
+        Console.Error.WriteLine("Usage: DesktopSendChecks --strict-daily-files <sample-file> <existing-inbox> [expected-sha256]");
+        Environment.ExitCode = 2;
+        return;
+    }
+    try
+    {
+        await DailyUserFilesChecks.VerifyTransferAsync(Path.GetFullPath(args[1]), Path.GetFullPath(args[2]),
+            args.Length == 4 ? Convert.FromHexString(args[3]) : null);
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"FAIL strict daily file access: {ex}");
+        if (ex.GetBaseException() is System.ComponentModel.Win32Exception native)
+            Console.Error.WriteLine($"Win32 error code: {native.NativeErrorCode}");
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
 await ReceiveDiscoveryChecks.RunAsync();
 
 static void Check(bool value, string detail)

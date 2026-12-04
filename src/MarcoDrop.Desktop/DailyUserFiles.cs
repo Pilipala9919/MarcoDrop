@@ -59,11 +59,12 @@ internal sealed class DailyUserFiles : TransferFileAccess
                 if (IntInfo(linked, 18) != 3 || IntInfo(linked, 20) != 0 || IntInfo(linked, 12) != session ||
                     filtered.User != desktop.User || Admin(filtered))
                     throw new UnauthorizedAccessException("普通用户令牌的权限或会话未通过检查。");
-                // Depending on the caller's token access rights Windows can return
-                // a query-only linked handle. In that case use the already-verified
-                // same account's limited shell token; neither source is elevated.
+                // A linked token can lack duplicate access (5), or Windows can
+                // return an identification-level token that cannot be promoted to
+                // SecurityImpersonation (1346). Use the verified limited shell
+                // token only for these two failures of the linked-token duplicate.
                 try { return DuplicateForFiles(linked); }
-                catch (Win32Exception ex) when (ex.NativeErrorCode == 5 && IntInfo(shell, 18) == 3)
+                catch (Win32Exception ex) when ((ex.NativeErrorCode is 5 or 1346) && IntInfo(shell, 18) == 3)
                 { return DuplicateForFiles(shell); }
             }
         }
