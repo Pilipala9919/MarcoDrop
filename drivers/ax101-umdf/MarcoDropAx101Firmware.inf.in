@@ -1,0 +1,63 @@
+; SPDX-License-Identifier: GPL-3.0-only
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider=%Provider%
+CatalogFile=MarcoDropAx101Firmware.cat
+DriverVer=11/23/2026,0.1.0.9
+PnpLockdown=1
+
+[Manufacturer]
+%Provider%=Models,NTamd64.10.0...26100
+
+[Models.NTamd64.10.0...26100]
+%Device%=Firmware,PCI\VEN_8086&DEV_7A70&SUBSYS_02448086&REV_11
+
+[Firmware.NT]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT
+CopyFiles=PackageFiles
+
+[Firmware.NT.HW]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.HW
+AddReg=Remapping
+
+[Remapping]
+HKR,"DMA Management","RemappingSupported",0x00010001,1
+
+[Firmware.NT.Services]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.Services
+
+[Firmware.NT.Wdf]
+UmdfService=MarcoDropAx101Firmware,FirmwareService
+UmdfServiceOrder=MarcoDropAx101Firmware
+UmdfDirectHardwareAccess=AllowDirectHardwareAccess
+UmdfRegisterAccessMode=RegisterAccessUsingSystemCall
+
+[FirmwareService]
+UmdfLibraryVersion=2.35.0
+ServiceBinary=%13%\MarcoDropAx101Firmware.dll
+
+[DestinationDirs]
+PackageFiles=13
+
+[PackageFiles]
+MarcoDropAx101Firmware.dll
+iwlwifi-so-a0-hr-b0-89.ucode
+LICENCE.iwlwifi_firmware
+
+[SourceDisksFiles]
+MarcoDropAx101Firmware.dll=1
+iwlwifi-so-a0-hr-b0-89.ucode=1
+LICENCE.iwlwifi_firmware=1
+
+[SourceDisksNames]
+1=%Disk%
+
+[Strings]
+Provider="MarcoDrop UMDF contributors"
+Device="MarcoDrop AX101 firmware staging"
+Disk="MarcoDrop AX101 firmware staging package"

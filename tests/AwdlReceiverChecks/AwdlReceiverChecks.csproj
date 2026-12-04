@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/MarcoDrop.Awdl/MarcoDrop.Awdl.csproj" />
+    <ProjectReference Include="../../src/MarcoDrop.Protocol/MarcoDrop.Protocol.csproj" />
+    <ProjectReference Include="../../src/MarcoDrop.Discovery/MarcoDrop.Discovery.csproj" />
+    <Compile Include="../Ax101Ipv6Checks/NativePeerPort.cs" Link="NativePeerPort.cs" />
+    <Compile Include="../../tools/AwdlReplay/NativeRadioModel.cs" Link="NativeRadioModel.cs" />
+  </ItemGroup>
+</Project>

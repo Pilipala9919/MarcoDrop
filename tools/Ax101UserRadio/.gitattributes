@@ -1,0 +1,3 @@
+# The live wrapper verifies the distributed bytes of these files before loading them.
+Test-AirDropMediaAcceptance.ps1 text eol=lf
+Preview78-expected-media.json text eol=lf

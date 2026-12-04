@@ -1,0 +1,415 @@
+<Window x:Class="MarcoDrop.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:MarcoDrop.Desktop"
+        Title="MarcoDrop · 文件投送" Icon="MarcoDrop.ico" Style="{StaticResource MaterialWindow}"
+        Width="368" Height="612" MinWidth="368" MaxWidth="368" MinHeight="612" MaxHeight="612"
+        ResizeMode="CanResize" WindowStartupLocation="Manual" ShowInTaskbar="False" Language="zh-CN"
+        AllowDrop="True" DragEnter="OnDragEnter" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop"
+        PreviewKeyDown="OnPreviewKeyDown" Deactivated="OnDeactivated"
+        Closing="OnClosing">
+    <Grid x:Name="Shell">
+        <Grid.RenderTransform><TranslateTransform x:Name="ShellShift"/></Grid.RenderTransform>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="56"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ================= Header ================= -->
+        <Grid x:Name="Header" Background="Transparent" Margin="14,0,12,0" PreviewMouseLeftButtonDown="OnHeaderMouseDown" MouseMove="OnHeaderMouseMove">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Name="NavBack" Style="{StaticResource CircleButton}" Background="Transparent" Click="OnNavBack"
+                    Visibility="Collapsed" Opacity="0" Margin="-4,0,6,0" ToolTip="返回" AutomationProperties.Name="返回">
+                <Path Data="{StaticResource IconChevronLeft}" Style="{StaticResource Icon}" Width="12" Height="12" StrokeThickness="2.2"
+                      Stroke="{DynamicResource AccentText}"/>
+            </Button>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="HeaderTitle" Text="隔空投送" Style="{StaticResource Title3}" FontSize="17"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="PinButton" Style="{StaticResource CircleButton}" Click="OnPin" ToolTip="固定面板" AutomationProperties.Name="固定面板">
+                    <Path x:Name="PinGlyph" Data="{StaticResource IconPin}" Style="{StaticResource Icon}" Width="13" Height="13"/>
+                </Button>
+                <Button x:Name="OpenSettings" Style="{StaticResource CircleButton}" Click="OnOpenSettings" Margin="8,0,0,0"
+                        ToolTip="设置" AutomationProperties.Name="设置">
+                    <Path Data="{StaticResource IconGear}" Style="{StaticResource Icon}" Width="14" Height="14"/>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ================= Pages ================= -->
+        <Grid x:Name="Pages" Grid.Row="1" ClipToBounds="True">
+
+            <!-- Home page -->
+            <ScrollViewer x:Name="HomePage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <ScrollViewer.RenderTransform><TranslateTransform x:Name="HomeShift"/></ScrollViewer.RenderTransform>
+                <StackPanel x:Name="HomeContent" Margin="14,2,14,16">
+
+                    <!-- Receive: state + the one switch that matters -->
+                    <Border Style="{StaticResource Card}" Padding="14,14,14,14">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid x:Name="Badge" Width="54" Height="54" Margin="0,0,14,0" IsHitTestVisible="False">
+                                    <Ellipse x:Name="BadgeGlow" Width="54" Height="54" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                                        <Ellipse.RenderTransform><ScaleTransform/></Ellipse.RenderTransform>
+                                    </Ellipse>
+                                    <Ellipse x:Name="BadgeCore" Width="46" Height="46"/>
+                                    <Ellipse x:Name="BadgeSpinner" Width="54" Height="54" StrokeThickness="2" StrokeDashArray="9 30"
+                                             StrokeDashCap="Round" Opacity="0" RenderTransformOrigin="0.5,0.5" Stroke="{DynamicResource Accent}">
+                                        <Ellipse.RenderTransform><RotateTransform/></Ellipse.RenderTransform>
+                                    </Ellipse>
+                                    <Viewbox Width="24" Height="24">
+                                        <Canvas Width="24" Height="24">
+                                            <Path x:Name="Arc3" Data="{StaticResource ArcOuter}" Stroke="White" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                            <Path x:Name="Arc2" Data="{StaticResource ArcMiddle}" Stroke="White" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                            <Path x:Name="Arc1" Data="{StaticResource ArcInner}" Stroke="White" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                </Grid>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse x:Name="ListenDot" Width="6" Height="6" Margin="0,1,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="ListenEyebrow" Text="本机接收服务" Style="{StaticResource Caption}"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="ListenTitle" Text="接收已关闭" Style="{StaticResource Headline}" FontSize="15"
+                                               TextWrapping="Wrap" Margin="0,3,0,0" AutomationProperties.LiveSetting="Polite"/>
+                                </StackPanel>
+                                <Button x:Name="ToggleReceiver" Grid.Column="2" Style="{StaticResource SwitchButton}" Tag="Off"
+                                        Content="开始接收" Click="OnToggle" Margin="10,0,0,0"/>
+                            </Grid>
+                            <TextBlock x:Name="ListenHint" Style="{StaticResource Footnote}" LineHeight="18" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                            <WrapPanel Margin="0,4,0,0">
+                                <Button x:Name="WaitForAx101" Content="等待 AX101 直连" Click="OnWaitForAx101" Visibility="Collapsed"
+                                        Style="{StaticResource TintedButton}" Margin="0,8,8,0"/>
+                                <Button x:Name="SendTestNote" Content="发送测试便笺" Click="OnSendTestNote" Visibility="Collapsed"
+                                        Style="{StaticResource TintedButton}" Margin="0,8,8,0"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Primary entry points, Control Centre style -->
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="OpenSend" Style="{StaticResource TileButton}" Click="OnOpenSend" Height="108"
+                                ToolTip="选择文件发送到附近的 iPhone（Ctrl+O）" AutomationProperties.Name="发送文件">
+                            <StackPanel>
+                                <Grid Width="32" Height="32" HorizontalAlignment="Left">
+                                    <Ellipse Fill="{DynamicResource Accent}"/>
+                                    <Path Data="{StaticResource IconSend}" Style="{StaticResource TileGlyph}" Width="14" Height="14"/>
+                                </Grid>
+                                <TextBlock Text="发送文件" Style="{StaticResource Headline}" Margin="0,11,0,0"/>
+                                <TextBlock Text="选择或拖入文件" Style="{StaticResource Caption}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="OpenFolder" Grid.Column="2" Style="{StaticResource TileButton}" Click="OnOpenFolder" Height="108"
+                                ToolTip="在资源管理器中打开收件文件夹" AutomationProperties.Name="打开收件文件夹">
+                            <StackPanel>
+                                <Grid Width="32" Height="32" HorizontalAlignment="Left">
+                                    <Ellipse Fill="{DynamicResource FillStrong}"/>
+                                    <Path Data="{StaticResource IconFolder}" Style="{StaticResource Icon}" Width="14" Height="14"
+                                          Stroke="{DynamicResource Label}"/>
+                                </Grid>
+                                <TextBlock Text="收件文件夹" Style="{StaticResource Headline}" Margin="0,11,0,0"/>
+                                <TextBlock x:Name="FolderShort" Style="{StaticResource Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <!-- Transient notice -->
+                    <Decorator x:Name="HomeNoticeHost">
+                        <Border x:Name="Notice" Visibility="Collapsed" CornerRadius="10" Padding="12,9,6,9" Margin="0,10,0,0">
+                            <Border.LayoutTransform><ScaleTransform x:Name="NoticeScale"/></Border.LayoutTransform>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="22" Height="22" VerticalAlignment="Top"
+                                        Click="OnDismissNotice" AutomationProperties.Name="关闭提示" Foreground="{Binding Foreground, ElementName=NoticeText}">
+                                    <Path Data="{StaticResource IconClose}" Style="{StaticResource Icon}" Width="8" Height="8" StrokeThickness="2"/>
+                                </Button>
+                                <Path x:Name="NoticeIcon" DockPanel.Dock="Left" Style="{StaticResource Icon}" Width="14" Height="14"
+                                      VerticalAlignment="Top" Margin="0,2,9,0" Stroke="{Binding Foreground, ElementName=NoticeText}"/>
+                                <TextBlock x:Name="NoticeText" TextWrapping="Wrap" FontSize="12" LineHeight="18" Margin="0,0,4,0"/>
+                            </DockPanel>
+                        </Border>
+                    </Decorator>
+
+                    <!-- Recent -->
+                    <DockPanel Margin="0,18,0,0">
+                        <TextBlock x:Name="HistoryCount" DockPanel.Dock="Right" Style="{StaticResource Caption}" Margin="0,0,6,7" VerticalAlignment="Bottom"/>
+                        <TextBlock Text="最近收件" Style="{StaticResource SectionHeader}"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource Card}" Padding="4">
+                        <Grid>
+                            <StackPanel x:Name="NoHistory" Margin="16,22" HorizontalAlignment="Center">
+                                <Viewbox Width="26" Height="26" HorizontalAlignment="Center">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="{StaticResource IconAirDrop}" Stroke="{DynamicResource Tertiary}" StrokeThickness="1.6"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBlock Text="还没有收到文件" Style="{StaticResource Subhead}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                <TextBlock Text="打开接收后，在 iPhone 上用隔空投送发给这台电脑" Style="{StaticResource Caption}"
+                                           HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                            <ItemsControl x:Name="RecentFiles" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel x:Name="Root">
+                                            <StackPanel.RenderTransform><TranslateTransform x:Name="RowShift"/></StackPanel.RenderTransform>
+                                            <Border x:Name="Divider" Style="{StaticResource RowSeparator}" Margin="54,0,10,0"/>
+                                            <Grid x:Name="Row" Background="Transparent" MouseLeftButtonDown="OnReceiptMouseDown"
+                                                  ToolTip="{Binding FullPath}" ToolTipService.InitialShowDelay="900">
+                                                <Grid.ContextMenu>
+                                                    <ContextMenu>
+                                                        <MenuItem Header="{DynamicResource OpenHistoryAction}" FontWeight="SemiBold" Click="OnOpenReceipt"/>
+                                                        <MenuItem Header="在文件夹中显示" Click="OnRevealFile"/>
+                                                        <Separator/>
+                                                        <MenuItem Header="复制路径" Click="OnCopyPath"/>
+                                                    </ContextMenu>
+                                                </Grid.ContextMenu>
+                                                <Border x:Name="Hover" Background="{DynamicResource HoverOverlay}" CornerRadius="8" Opacity="0"/>
+                                                <Grid Margin="8,7,6,7">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid Width="34" Height="34" Margin="0,0,12,0">
+                                                        <Border x:Name="Tile" CornerRadius="8" Background="#FF8E8E93"/>
+                                                        <TextBlock Text="{Binding Extension}" FontSize="8.5" FontWeight="Bold" Foreground="White"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <Image local:Thumbnail.Path="{Binding FullPath}" Stretch="UniformToFill"
+                                                               RenderOptions.BitmapScalingMode="HighQuality">
+                                                            <Image.Clip><RectangleGeometry Rect="0,0,34,34" RadiusX="8" RadiusY="8"/></Image.Clip>
+                                                        </Image>
+                                                    </Grid>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding Details}" Style="{StaticResource Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                    <Button x:Name="RevealButton" Grid.Column="2" Style="{StaticResource IconButton}" Opacity="0"
+                                                            Click="OnRevealFile" ToolTip="在文件夹中显示" AutomationProperties.Name="打开位置">
+                                                        <Path Data="{StaticResource IconFolder}" Style="{StaticResource Icon}" Width="13" Height="13"/>
+                                                    </Button>
+                                                </Grid>
+                                            </Grid>
+                                            <StackPanel.Triggers>
+                                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.3"/>
+                                                            <DoubleAnimation Storyboard.TargetName="RowShift" Storyboard.TargetProperty="Y" From="6" To="0"
+                                                                             Duration="0:0:0.4" EasingFunction="{StaticResource EaseOut}"/>
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </EventTrigger>
+                                            </StackPanel.Triggers>
+                                        </StackPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}, FallbackValue={x:Null}}" Value="{x:Null}">
+                                                <Setter TargetName="Divider" Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                                                <Trigger.EnterActions>
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                                            <DoubleAnimation Storyboard.TargetName="RevealButton" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.16"/>
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </Trigger.EnterActions>
+                                                <Trigger.ExitActions>
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.22"/>
+                                                            <DoubleAnimation Storyboard.TargetName="RevealButton" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.22"/>
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </Trigger.ExitActions>
+                                            </Trigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="image"><Setter TargetName="Tile" Property="Background" Value="#FF0A84FF"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="video"><Setter TargetName="Tile" Property="Background" Value="#FFBF5AF2"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="audio"><Setter TargetName="Tile" Property="Background" Value="#FFFF375F"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="doc"><Setter TargetName="Tile" Property="Background" Value="#FFFF9F0A"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="archive"><Setter TargetName="Tile" Property="Background" Value="#FF64D2FF"/></DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Settings page -->
+            <DockPanel x:Name="SettingsPage" Opacity="0" IsHitTestVisible="False" KeyboardNavigation.TabNavigation="None">
+                <DockPanel.RenderTransform><TranslateTransform x:Name="SettingsShift" X="368"/></DockPanel.RenderTransform>
+                <Decorator x:Name="SettingsNoticeHost" DockPanel.Dock="Top" Margin="14,0"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel Margin="14,2,14,18">
+
+                        <TextBlock Text="收件" Style="{StaticResource SectionHeader}"/>
+                        <Border Style="{StaticResource Card}" Padding="4">
+                            <StackPanel>
+                                <Grid Margin="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource IconTile}" Background="#FF0A84FF">
+                                        <Path Data="{StaticResource IconFolder}" Style="{StaticResource TileGlyph}"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock x:Name="FolderName" Style="{StaticResource Body}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="FolderPath" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                                    </StackPanel>
+                                    <Button x:Name="ChangeFolder" Grid.Column="2" Content="更改…" Style="{StaticResource PlainButton}" Click="OnChangeFolder" Margin="6,0,0,0"/>
+                                </Grid>
+                                <Border Style="{StaticResource RowSeparator}"/>
+                                <Button Style="{StaticResource RowButton}" Click="OnOpenFolder">
+                                    <DockPanel>
+                                        <Path DockPanel.Dock="Right" Data="{StaticResource IconChevronRight}" Style="{StaticResource Icon}" Width="9" Height="9"
+                                              Stroke="{DynamicResource Tertiary}" StrokeThickness="2"/>
+                                        <Border Style="{StaticResource IconTile}" Background="#FF8E8E93">
+                                            <Path Data="{StaticResource IconOpen}" Style="{StaticResource TileGlyph}" Width="13" Height="13"/>
+                                        </Border>
+                                        <TextBlock Text="在资源管理器中打开" Style="{StaticResource Body}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="连接" Style="{StaticResource SectionHeader}" Margin="6,18,6,7"/>
+                        <Border Style="{StaticResource Card}" Padding="4">
+                            <StackPanel>
+                                <Grid Margin="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource IconTile}" Background="#FF30D158" VerticalAlignment="Top">
+                                        <Path Data="{StaticResource IconWifi}" Style="{StaticResource TileGlyph}"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock x:Name="NetworkTitle" Style="{StaticResource Body}" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="NetworkHint" Style="{StaticResource Caption}" FontSize="11.5" LineHeight="16" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        <ComboBox x:Name="NetworkSelector" Visibility="Collapsed" Margin="0,8,0,0" MinHeight="26"
+                                                  DisplayMemberPath="Name" SelectionChanged="OnNetworkSelection" AutomationProperties.Name="接收网络接口"/>
+                                        <TextBlock x:Name="EndpointText" Style="{StaticResource Caption}" FontSize="10.5" FontFamily="{StaticResource MonoFont}"
+                                                   TextTrimming="CharacterEllipsis" Margin="0,5,0,0"/>
+                                    </StackPanel>
+                                    <Button x:Name="RefreshNetwork" Grid.Column="2" Style="{StaticResource CircleButton}" VerticalAlignment="Top"
+                                            Click="OnRefreshNetwork" ToolTip="重新检测（F5）" AutomationProperties.Name="刷新" Margin="6,0,0,0">
+                                        <Path Data="{StaticResource IconRefresh}" Style="{StaticResource Icon}" Width="12" Height="12" StrokeThickness="2"/>
+                                    </Button>
+                                </Grid>
+                                <Border Style="{StaticResource RowSeparator}"/>
+                                <Button x:Name="RadioDetails" Style="{StaticResource RowButton}" Click="OnRadioDetails" AutomationProperties.Name="检查无线连接">
+                                    <DockPanel>
+                                        <Path DockPanel.Dock="Right" Data="{StaticResource IconChevronRight}" Style="{StaticResource Icon}" Width="9" Height="9"
+                                              Stroke="{DynamicResource Tertiary}" StrokeThickness="2"/>
+                                        <Border Style="{StaticResource IconTile}" Background="#FF5E5CE6">
+                                            <Path Data="{StaticResource IconBluetooth}" Style="{StaticResource TileGlyph}" Width="12" Height="14"/>
+                                        </Border>
+                                        <TextBlock Text="无线连接诊断" Style="{StaticResource Body}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="通用" Style="{StaticResource SectionHeader}" Margin="6,18,6,7"/>
+                        <Border Style="{StaticResource Card}" Padding="4">
+                            <StackPanel>
+                                <DockPanel Margin="8">
+                                    <CheckBox x:Name="AutoStartSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnAutoStart"
+                                              AutomationProperties.Name="登录时启动"/>
+                                    <Border Style="{StaticResource IconTile}" Background="#FFFF9F0A">
+                                        <Path Data="{StaticResource IconPower}" Style="{StaticResource TileGlyph}" Width="13" Height="13"/>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="登录时启动" Style="{StaticResource Body}"/>
+                                        <TextBlock Text="在任务栏角落静默待命" Style="{StaticResource Caption}" Margin="0,1,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Style="{StaticResource RowSeparator}"/>
+                                <DockPanel Margin="8">
+                                    <CheckBox x:Name="ExplorerMenu" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnExplorerMenu"
+                                              AutomationProperties.Name="文件右键菜单"/>
+                                    <Border Style="{StaticResource IconTile}" Background="#FF8E8E93">
+                                        <Path Data="{StaticResource IconMenu}" Style="{StaticResource TileGlyph}" Width="13" Height="13"/>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="文件右键菜单" Style="{StaticResource Body}"/>
+                                        <TextBlock Text="在资源管理器中「用 MarcoDrop 发送」" Style="{StaticResource Caption}" Margin="0,1,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="关于" Style="{StaticResource SectionHeader}" Margin="6,18,6,7"/>
+                        <Border Style="{StaticResource Card}" Padding="4">
+                            <StackPanel>
+                                <DockPanel Margin="8">
+                                    <TextBlock x:Name="ComputerName" DockPanel.Dock="Right" Style="{StaticResource Subhead}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" MaxWidth="150"/>
+                                    <Border Style="{StaticResource IconTile}" Background="#FF636366">
+                                        <Path Data="{StaticResource IconPc}" Style="{StaticResource TileGlyph}" Width="14" Height="13"/>
+                                    </Border>
+                                    <TextBlock Text="本机名称" Style="{StaticResource Body}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <Border Style="{StaticResource RowSeparator}"/>
+                                <DockPanel Margin="8">
+                                    <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Style="{StaticResource Subhead}" VerticalAlignment="Center"/>
+                                    <Border Style="{StaticResource IconTile}" Background="#FF0A84FF">
+                                        <Viewbox Width="15" Height="15">
+                                            <Canvas Width="24" Height="24">
+                                                <Path Data="{StaticResource IconAirDrop}" Stroke="White" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                            </Canvas>
+                                        </Viewbox>
+                                    </Border>
+                                    <TextBlock Text="版本" Style="{StaticResource Body}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Padding="4" Margin="0,18,0,0">
+                            <Button x:Name="QuitApp" Style="{StaticResource RowButton}" Click="OnQuit" HorizontalContentAlignment="Center"
+                                    AutomationProperties.Name="退出 MarcoDrop">
+                                <TextBlock Text="退出 MarcoDrop" Foreground="{DynamicResource Red}" FontSize="13"/>
+                            </Button>
+                        </Border>
+                        <TextBlock Text="关闭面板后，MarcoDrop 会继续在任务栏角落运行。" Style="{StaticResource Caption}"
+                                   HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+
+        <!-- ================= Drop target ================= -->
+        <Grid x:Name="DropOverlay" Grid.RowSpan="2" Visibility="Collapsed" IsHitTestVisible="False" Opacity="0">
+            <Rectangle Margin="8" RadiusX="14" RadiusY="14" Fill="{DynamicResource DropFill}"
+                       Stroke="{DynamicResource Accent}" StrokeThickness="1.5" StrokeDashArray="5 4"/>
+            <StackPanel x:Name="DropPrompt" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Grid Width="64" Height="64">
+                    <Ellipse Fill="{DynamicResource Accent}"/>
+                    <Path Data="{StaticResource IconSend}" Style="{StaticResource TileGlyph}" Width="24" Height="24" StrokeThickness="2"/>
+                </Grid>
+                <TextBlock Text="松开以发送" Style="{StaticResource Title3}" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+                <TextBlock Text="接着选择附近的 iPhone" Style="{StaticResource Footnote}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>1.0.1</Version>
+    <Product>MarcoDrop</Product>
+    <Authors>MarcoDrop contributors</Authors>
+    <Copyright>Copyright © 2026 MarcoDrop contributors</Copyright>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <DebugType>embedded</DebugType>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/MarcoDrop/</PathMap>
+  </PropertyGroup>
+</Project>

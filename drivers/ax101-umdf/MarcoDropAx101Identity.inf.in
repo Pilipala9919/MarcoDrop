@@ -1,0 +1,55 @@
+; SPDX-License-Identifier: GPL-3.0-only
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider=%Provider%
+CatalogFile=MarcoDropAx101Identity.cat
+DriverVer=11/23/2026,0.1.0.4
+PnpLockdown=1
+
+[Manufacturer]
+%Provider%=Models,NTamd64.10.0...22000
+
+[Models.NTamd64.10.0...22000]
+%Device%=Identity,PCI\VEN_8086&DEV_7A70&SUBSYS_02448086&REV_11
+
+[Identity.NT]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT
+CopyFiles=IdentityFiles
+
+[Identity.NT.HW]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.HW
+
+[Identity.NT.Services]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.Services
+
+[Identity.NT.Wdf]
+UmdfService=MarcoDropAx101Identity,IdentityService
+UmdfServiceOrder=MarcoDropAx101Identity
+UmdfDirectHardwareAccess=AllowDirectHardwareAccess
+UmdfRegisterAccessMode=RegisterAccessUsingSystemCall
+
+[IdentityService]
+UmdfLibraryVersion=2.31.0
+ServiceBinary=%13%\MarcoDropAx101Identity.dll
+
+[DestinationDirs]
+IdentityFiles=13
+
+[IdentityFiles]
+MarcoDropAx101Identity.dll
+
+[SourceDisksFiles]
+MarcoDropAx101Identity.dll=1
+
+[SourceDisksNames]
+1=%Disk%
+
+[Strings]
+Provider="MarcoDrop UMDF contributors"
+Device="MarcoDrop AX101 read-only hardware identity"
+Disk="MarcoDrop AX101 identity driver"

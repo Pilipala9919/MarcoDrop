@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/MarcoDrop.Desktop/Ax101ReceiveSession.cs" Link="Ax101ReceiveSession.cs"/>
+    <Compile Include="../../src/MarcoDrop.Desktop/DesktopActivation.cs" Link="DesktopActivation.cs"/>
+    <ProjectReference Include="../../src/MarcoDrop.Protocol/MarcoDrop.Protocol.csproj" />
+    <Compile Include="../../src/MarcoDrop.Desktop/DailyUserFiles.cs" Link="DailyUserFiles.cs"/>
+    <Compile Include="../../src/MarcoDrop.Desktop/DailyLauncher.cs" Link="DailyLauncher.cs"/>
+    <Compile Include="../../src/MarcoDrop.Desktop/ReceiptFileAction.cs" Link="ReceiptFileAction.cs"/>
+    <Compile Include="../../src/MarcoDrop.Desktop/ExplorerIntegration.cs" Link="ExplorerIntegration.cs"/>
+    <Compile Include="../../src/MarcoDrop.Desktop/WorkspaceState.cs" Link="WorkspaceState.cs"/>
+  </ItemGroup>
+</Project>

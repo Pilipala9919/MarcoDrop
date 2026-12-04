@@ -1,0 +1,9 @@
+[package]
+name = "marcodrop-tcp-fixture"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+
+[dependencies]
+smoltcp = { version = "=0.12.0", default-features = false, features = ["std", "medium-ip", "proto-ipv6", "socket-tcp"] }

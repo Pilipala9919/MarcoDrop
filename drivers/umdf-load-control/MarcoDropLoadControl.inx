@@ -1,0 +1,54 @@
+; SPDX-License-Identifier: GPL-3.0-only
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider=%Provider%
+CatalogFile=MarcoDropLoadControl@ID@.cat
+DriverVer=11/23/2026,0.1.0.1
+PnpLockdown=1
+
+[Manufacturer]
+%Provider%=Models,NTamd64.10.0...26100
+
+[Models.NTamd64.10.0...26100]
+%Device%=Control,ROOT\MARCODROPLOADCONTROL@ID@
+
+[Control.NT]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT
+CopyFiles=ControlFiles
+
+[Control.NT.HW]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.HW
+
+[Control.NT.Services]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.Services
+
+[Control.NT.Wdf]
+UmdfService=MarcoDropLoadControl@ID@,ControlService
+UmdfServiceOrder=MarcoDropLoadControl@ID@
+UmdfHostProcessSharing=ProcessSharingDisabled
+
+[ControlService]
+UmdfLibraryVersion=$UMDFVERSION$
+ServiceBinary=%13%\MarcoDropLoadControl@ID@.dll
+
+[DestinationDirs]
+ControlFiles=13
+
+[ControlFiles]
+MarcoDropLoadControl@ID@.dll
+
+[SourceDisksFiles]
+MarcoDropLoadControl@ID@.dll=1
+
+[SourceDisksNames]
+1=%Disk%
+
+[Strings]
+Provider="MarcoDrop contributors"
+Device="MarcoDrop UMDF 2.@MINOR@ software load control"
+Disk="MarcoDrop software load control"

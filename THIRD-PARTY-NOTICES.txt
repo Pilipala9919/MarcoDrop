@@ -1,0 +1,54 @@
+Windows integration dependencies
+
+The optional AX101 radio host loads the separate WireGuard Wintun 0.14.1
+AMD64 distribution via its public API. Desktop builds packaged with
+-WintunArchive include the unmodified DLL and Wintun-LICENSE.txt from
+the original distribution. The source archive contains MarcoDrop code.
+https://www.wintun.net/
+
+The Windows x64 Full and Lite distributions include the unmodified Intel
+AX101 firmware iwlwifi-so-a0-hr-b0-89.ucode. The original copyright notice,
+redistribution conditions, limited patent license and disclaimer accompany
+the firmware in the driver's package/LICENCE.iwlwifi_firmware file.
+
+The offline IPv6/TCP integration test builds smoltcp 0.12.0 and the
+dependencies listed in tests/AwdlReceiverChecks/smoltcp/Cargo.lock.
+Cargo retrieves these test dependencies under their respective licenses.
+https://docs.rs/crate/smoltcp/0.12.0
+
+The Windows x64 package uses Microsoft.Windows.SDK.NET.dll and WinRT.Runtime.dll
+from the Windows SDK .NET targeting pack. Copyright Microsoft Corporation.
+The package metadata and Microsoft Windows SDK terms are available here:
+https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref/10.0.19041.56
+https://aka.ms/WinSDKLicenseURL
+
+The complete offline Windows package includes Microsoft's .NET 8 Windows
+Desktop and .NET Core runtime packs. Their original MIT licenses and the
+.NET Core third-party notices are in the licenses directory in the Windows
+archive. The Lite distribution and framework-dependent developer builds use
+the separately installed .NET 8 Windows Desktop Runtime (x64).
+MarcoDrop's GPL-3.0-only declaration applies to the code and assets authored
+in this repository. C#/WinRT's upstream MIT notice follows.
+https://github.com/microsoft/CsWinRT/blob/master/LICENSE
+
+MIT License
+
+    Copyright (c) Microsoft Corporation.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE

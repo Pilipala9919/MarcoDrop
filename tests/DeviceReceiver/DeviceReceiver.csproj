@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="Start-MarcoTest.cmd" CopyToPublishDirectory="PreserveNewest" />
+    <ProjectReference Include="../../src/MarcoDrop.Discovery/MarcoDrop.Discovery.csproj" />
+    <ProjectReference Include="../../src/MarcoDrop.Protocol/MarcoDrop.Protocol.csproj" />
+  </ItemGroup>
+</Project>

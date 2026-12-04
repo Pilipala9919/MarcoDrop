@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+artifacts/
+__pycache__/
+tests/AwdlReceiverChecks/smoltcp/target/
+*.user
+*.suo

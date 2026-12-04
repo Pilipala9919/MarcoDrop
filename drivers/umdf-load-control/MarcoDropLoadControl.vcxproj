@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<Project DefaultTargets="Build" ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{82542373-D114-4CF4-82EB-61606CBAC7A9}</ProjectGuid>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <MarcoControlMinor Condition="'$(MarcoControlMinor)' == ''">33</MarcoControlMinor>
+    <UMDF_VERSION_MAJOR>2</UMDF_VERSION_MAJOR>
+    <UMDF_VERSION_MINOR>$(MarcoControlMinor)</UMDF_VERSION_MINOR>
+    <UMDF_MINIMUM_VERSION_REQUIRED Condition="'$(UMDF_MINIMUM_VERSION_REQUIRED)' == ''">33</UMDF_MINIMUM_VERSION_REQUIRED>
+    <ControlId>$(MarcoControlMinor)</ControlId>
+    <ControlId Condition="'$(UMDF_MINIMUM_VERSION_REQUIRED)' == '35'">35Exact</ControlId>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>WindowsUserModeDriver10.0</PlatformToolset>
+    <DriverType>UMDF</DriverType>
+    <DriverTargetPlatform>Windows Driver</DriverTargetPlatform>
+    <TargetVersion>Windows10</TargetVersion>
+    <_NT_TARGET_VERSION>0x0A000010</_NT_TARGET_VERSION>
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <TargetName>MarcoDropLoadControl$(ControlId)</TargetName>
+    <OutDir>$(MSBuildProjectDirectory)\bin\$(Platform)\$(Configuration)\$(TargetName)\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\obj\$(Platform)\$(Configuration)\$(TargetName)\</IntDir>
+    <ControlInfInput>$(IntDir)inf-input\$(TargetName).inf</ControlInfInput>
+    <SignMode>Off</SignMode>
+    <EnableTestSign>false</EnableTestSign>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+    </ClCompile>
+    <Inf>
+      <SpecifyDriverVerDirectiveDate>false</SpecifyDriverVerDirectiveDate>
+      <SpecifyDriverVerDirectiveVersion>false</SpecifyDriverVerDirectiveVersion>
+    </Inf>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="load_control.c" />
+    <None Include="MarcoDropLoadControl.inx" />
+    <Inf Include="$(ControlInfInput)" />
+    <FilesToPackage Include="$(TargetPath)" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="PrepareControlInf" BeforeTargets="PrepareForBuild;StampInf">
+    <Error Condition="'$(MarcoControlMinor)' != '33' and '$(MarcoControlMinor)' != '35'"
+           Text="MarcoControlMinor must be 33 or 35." />
+    <Error Condition="'$(UMDF_MINIMUM_VERSION_REQUIRED)' != '33' and '$(UMDF_MINIMUM_VERSION_REQUIRED)' != '$(MarcoControlMinor)'"
+           Text="Minimum UMDF must be 33 or the selected target." />
+    <MakeDir Directories="$(IntDir)inf-input" />
+    <ReadLinesFromFile File="$(MSBuildProjectDirectory)\MarcoDropLoadControl.inx">
+      <Output TaskParameter="Lines" ItemName="ControlInfLines" />
+    </ReadLinesFromFile>
+    <WriteLinesToFile File="$(ControlInfInput)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="@(ControlInfLines->Replace('@ID@','$(ControlId)')->Replace('@MINOR@','$(MarcoControlMinor)'))"
+                      Encoding="Unicode" />
+  </Target>
+</Project>

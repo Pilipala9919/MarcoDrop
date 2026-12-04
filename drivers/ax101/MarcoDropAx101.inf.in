@@ -1,0 +1,63 @@
+; SPDX-License-Identifier: GPL-3.0-only
+; AX101 radio function driver bound to one PCI identity.
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider=%Provider%
+CatalogFile=MarcoDropAx101.cat
+DriverVer=11/23/2026,@AX101_VERSION@
+PnpLockdown=1
+
+[Manufacturer]
+%Provider%=Models,NTamd64.10.0...22000
+
+[Models.NTamd64.10.0...22000]
+%DeviceName%=Ax101,PCI\VEN_8086&DEV_7A70&SUBSYS_02448086&REV_11
+
+[Ax101.NT]
+CopyFiles=DriverFiles
+
+[Ax101.NT.HW]
+AddReg=MessageInterrupts,DiscoveryAccess
+
+[DiscoveryAccess]
+HKR,,Security,,"@AX101_ACCESS@"
+
+[MessageInterrupts]
+HKR,"Interrupt Management\MessageSignaledInterruptProperties",MSISupported,0x00010001,1
+HKR,"Interrupt Management\MessageSignaledInterruptProperties",MessageNumberLimit,0x00010001,2
+
+[Ax101.NT.Services]
+AddService=MarcoDropAx101,0x00000002,Ax101Service
+
+[Ax101Service]
+DisplayName=%ServiceName%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%13%\MarcoDropAx101.sys
+
+[Ax101.NT.Wdf]
+KmdfService=MarcoDropAx101,Ax101Wdf
+
+[Ax101Wdf]
+KmdfLibraryVersion=1.33
+
+[DestinationDirs]
+DriverFiles=13
+
+[DriverFiles]
+MarcoDropAx101.sys
+
+[SourceDisksFiles]
+MarcoDropAx101.sys=1
+
+[SourceDisksNames]
+1=%DiskName%
+
+[Strings]
+Provider="MarcoDrop contributors"
+DeviceName="@AX101_LABEL@"
+ServiceName="@AX101_LABEL@"
+DiskName="MarcoDrop AX101 driver"

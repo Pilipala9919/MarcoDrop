@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MarcoDrop</AssemblyName>
+    <RootNamespace>MarcoDrop.Desktop</RootNamespace>
+    <Product>MarcoDrop</Product>
+    <Description>MarcoDrop Windows 文件收发工作台</Description>
+    <ApplicationIcon>MarcoDrop.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MarcoDrop.Protocol/MarcoDrop.Protocol.csproj" />
+    <ProjectReference Include="../MarcoDrop.Discovery/MarcoDrop.Discovery.csproj" />
+    <ProjectReference Include="../MarcoDrop.Bluetooth/MarcoDrop.Bluetooth.csproj" />
+    <Resource Include="MarcoDrop.ico" />
+  </ItemGroup>
+</Project>
